@@ -30,7 +30,6 @@ function CurrentContent({ content }: { content: GemReferenceContent }) {
 }
 
 export function GemEditor({ entryId, draftId, onDirtyChange, onAuthLost, onSaved, writesSuspended = false, sessionRevision = 0 }: EditorProps) {
-  // Adopting a confirmed draft URL must not replace the editor's in-memory identity.
   const [origin] = useState(() => ({ entryId, draftId: draftId ?? crypto.randomUUID(), existingDraft: !!draftId }));
   const [content, setContent] = useState<GemReferenceContent | null>(() => draftId || entryId ? null : blankContent());
   const [baseline, setBaseline] = useState(() => content ? JSON.stringify(content) : '');
@@ -99,7 +98,6 @@ export function GemEditor({ entryId, draftId, onDirtyChange, onAuthLost, onSaved
       setMessage('We could not refresh the current versions. Your edits are retained; retry before saving.');
     } finally { if (mounted.current) setBusy(false); }
   }
-  // A new authenticated session must recheck both concurrency baselines before writing.
   const refreshRef = useRef(refreshVersions);
   useEffect(() => { refreshRef.current = refreshVersions; });
   useEffect(() => {

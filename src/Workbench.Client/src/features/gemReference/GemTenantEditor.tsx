@@ -97,7 +97,6 @@ export function GemTenantEditor({ id, origin = 'tenant', onDirtyChange, onAuthLo
   }
   function keepDraft() {
     if (!current) return;
-    // Refresh inherited values while retaining deliberate tenant choices and their sources.
     if (current.origin === 'workbench') {
       const refreshed = draftFromGem(current).content;
       for (const [field, choice] of Object.entries(draft.overrides)) {
@@ -106,7 +105,6 @@ export function GemTenantEditor({ id, origin = 'tenant', onDirtyChange, onAuthLo
       setDraft({ content: { ...refreshed, sources: draft.content.sources }, overrides: draft.overrides });
     }
     setBaseline(current); setCurrent(undefined); setMode('editing'); setMessage('Draft kept with current versions. Review your choices, then Save changes.');
-    // Adopting new concurrency tokens is itself an unsaved decision, even for identical values.
     setSnapshot('');
   }
   return <article className="reference-page reference-editor">

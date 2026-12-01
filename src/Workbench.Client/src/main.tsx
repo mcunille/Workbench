@@ -6,7 +6,6 @@ import './navigation.css';
 import './sign-in.css';
 import './floating-field.css';
 
-// Capture outside React: StrictMode may replay component initializers.
 let recoveryToken: string | null = null;
 if (window.location.pathname === '/recover' || window.location.pathname === '/invite') {
   const query = new URLSearchParams(window.location.search);

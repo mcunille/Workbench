@@ -30,14 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const transitionAccessCleared = useRef(false);
 
   const refresh = useCallback(async (mode?: 'permissions') => {
-    // Access-loss checks discard protected state immediately. A successful role
-    // change only refreshes permission claims, preserving the saved editor feedback.
     if (mode !== 'permissions') {
       setIdentity(null);
       setStatus('loading');
     }
-    // Neither refresh mode may replace an in-flight login/logout. Access-loss
-    // checks still clear protected UI above while that transition completes.
     if (authenticationTransition.current !== null) {
       if (mode !== 'permissions') transitionAccessCleared.current = true;
       return;

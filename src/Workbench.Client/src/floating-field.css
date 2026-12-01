@@ -1,4 +1,3 @@
-/* The label and input share an opaque neutral fill so the top-border notch is clean. */
 .floating-field {
   --field-fill: #fff;
   position: relative;
@@ -56,8 +55,6 @@
 .sign-in-card .floating-field > input { background: var(--field-fill); box-shadow: none; }
 :where(.sign-in-card) .floating-field > .field-label { top: 1.25rem; }
 :where(.sign-in-card) .floating-field:where(:has(:focus, :autofill, input:not(:placeholder-shown))) > .field-label { top: 0; }
-/* Scale the fallback with text size, not viewport size, so enlarged labels can wrap
-   in normal flow without covering values or neighboring fields. */
 @container text-field (max-width: 16rem) {
   .floating-field > .field-label {
     position: static;
@@ -70,8 +67,6 @@
     background: transparent;
   }
 }
-/* Short quantity/unit labels can retain the combined control at compact widths.
-   The rem threshold still moves enlarged labels into normal flow. */
 .floating-field-compact { container-name: compact-field; }
 @container compact-field (max-width: 10rem) {
   .floating-field > .field-label {
@@ -85,7 +80,6 @@
     background: transparent;
   }
 }
-/* Other native controls keep a single boundary too; links/buttons retain their focus outline. */
 select:focus-visible { border-color: var(--focus); outline: none; }
 @media (prefers-reduced-motion: no-preference) {
   .floating-field > .field-label {

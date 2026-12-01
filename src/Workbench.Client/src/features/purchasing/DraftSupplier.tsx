@@ -17,7 +17,6 @@ export function DraftSupplier({ draft, archived, frozen, onChange, onAuthLost, o
   const [discard, setDiscard] = useState(false);
   const [uncertainSupplier, setUncertainSupplier] = useState(false);
   const [reference, setReference] = useState<'keep' | 'clear' | ''>('');
-  // Discard supplier workflows when a draft command captures and freezes its input.
   if (frozen !== previousFrozen) {
     setPreviousFrozen(frozen);
     if (frozen) { setPanel(null); setSelected(undefined); setDiscard(false); setRefreshing(false); }

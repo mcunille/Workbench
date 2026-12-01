@@ -1,6 +1,5 @@
 import type { GemReferenceDetailResponse } from '../../api/gemReference';
 
-// Synthetic assertions for UI tests; never installed as reference content.
 export const referenceFixture: GemReferenceDetailResponse = {
   id: 'ruby', origin: 'workbench', commonName: 'Synthetic ruby', materialKind: 'mineral', group: null, species: 'Corundum', variety: 'Ruby', layer: 'workbenchReferenceCustomized', aliases: ['Synthetic red gem'], description: null, rowVersion: 'v1',
   retirement: { isRetired: false, explanation: null, redirectEntryId: null }, sourceAssertions: [],

@@ -1,4 +1,3 @@
-/** A display label only: never write a generated label back into a purchase. */
 export function purchaseLabel(purchase: {
   title: string | null;
   supplierName: string | null;

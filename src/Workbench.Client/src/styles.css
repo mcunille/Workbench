@@ -154,7 +154,6 @@ a,
   flex-shrink: 0;
 }
 
-/* Decorative separators are intentionally quieter than required control boundaries. */
 button,
 .button,
 input,
@@ -484,7 +483,6 @@ footer {
   overflow-wrap: anywhere;
 }
 
-/* Grid and compact list share the same records and link semantics. */
 .collection-list {
   margin: 0 0 1.5rem;
   padding: 0;
@@ -594,7 +592,6 @@ footer {
   line-height: 1.65;
 }
 
-/* Short forms and saved records share the same content geometry. */
 .editor {
   max-width: 48rem;
 }
@@ -1015,7 +1012,6 @@ dialog::backdrop {
   }
 }
 
-/* Keep the rail in normal flow on short or zoomed screens. */
 @media (max-width: 48rem), (max-height: 35rem) {
   .workspace-nav { position: static; height: auto; align-self: stretch; }
 }
@@ -1161,7 +1157,6 @@ html { scroll-padding-top: 1rem; }
 }
 
 .item-photo { overflow: hidden; }
-/* Saved values and a private draft remain readable at narrow viewport widths. */
 .edit-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .edit-comparison-record { min-width: 0; overflow-wrap: anywhere; }
 .edit-field { display: grid; gap: .5rem; }
@@ -1173,7 +1168,6 @@ html { scroll-padding-top: 1rem; }
   min-width: 0;
 }
 
-/* Quiet elevation separates surfaces without tinting inventory photographs. */
 .auth-card > .brand { margin-bottom: 2rem; }
 .collection-list:not([data-view="grid"]),
 .editor .form-stack, .detail-surface, .empty-state, .panel, .auth-card {

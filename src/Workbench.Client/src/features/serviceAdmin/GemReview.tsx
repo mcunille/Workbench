@@ -59,7 +59,6 @@ export function GemReview({ accountId, selection, onPublished, onEdit, writesSus
     return () => { current = false; };
   }, [accountId, selectionKey, sessionRevision, writesSuspended, pending, terminal, receipt.storageFailed, reviewAttempt, batch.length, onAuthLost]);
 
-  // Every asynchronous completion belongs to its account, mounted view and session.
   function stillCurrent(scope: typeof currentScope.current) {
     return active.current && currentScope.current.accountId === scope.accountId && currentScope.current.sessionRevision === scope.sessionRevision && !currentScope.current.writesSuspended;
   }
@@ -95,7 +94,6 @@ export function GemReview({ accountId, selection, onPublished, onEdit, writesSus
     let current = true;
     if (pending && !writesSuspended) void Promise.resolve().then(() => { if (current) return resolvePublication(pending, false); });
     return () => { current = false; };
-    // Recovery starts on mount and on a restored session; explicit buttons own subsequent queries.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [accountId, sessionRevision, writesSuspended]);
 

@@ -12,8 +12,6 @@ export function useNavigation() {
     () => window.history.state?.workbenchEntryId ?? crypto.randomUUID(),
   );
   const currentEntryId = useRef(entryId);
-  // A view owns in-memory edits. Moving between history entries for the same
-  // path changes origin metadata, but must not replace that mounted view.
   const [viewId, setViewId] = useState(entryId);
   const [confirmation, setConfirmation] = useState(false);
   const dirty = useRef(false);
@@ -59,15 +57,12 @@ export function useNavigation() {
     dirty.current = value;
     uncertain.current = unknownSave;
   }, []);
-  // A confirmed creation adopts its server URL without navigating away from
-  // the editor that owns the receipt and current-document recovery state.
   const replace = useCallback((next: string) => {
     window.history.replaceState(window.history.state, '', next);
     currentPath.current = next;
     setPath(next);
   }, []);
   useEffect(() => {
-    // Collection restores its in-memory position after mounting the loaded rows.
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
     window.history.replaceState(
@@ -83,9 +78,6 @@ export function useNavigation() {
         ignorePop.current = false;
         return;
       }
-      // Same-path entries may have different collection origins. Publish their
-      // identity without remounting the form or clearing its draft guard.
-      // Tag native fragments so later Back/Forward distances include them.
       if (window.location.pathname === currentPath.current) {
         index.current = event.state?.workbenchIndex ?? index.current + 1;
         currentEntryId.current =

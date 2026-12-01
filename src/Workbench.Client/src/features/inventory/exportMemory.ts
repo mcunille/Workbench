@@ -11,7 +11,6 @@ type ExportState = {
   message?: string;
 };
 
-// One owner per signed-in application. No browser storage or durable file cache.
 export class ExportMemory {
   private state: ExportState = { status: 'idle', format: 'csv' };
   private listeners = new Set<() => void>();

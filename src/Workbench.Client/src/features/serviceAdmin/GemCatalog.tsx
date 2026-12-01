@@ -9,7 +9,6 @@ function authorizationLost(error: unknown) {
   return error instanceof GemReferenceAdminApiError && (error.status === 401 || error.status === 403);
 }
 
-// The server owns cursors. Request only the first page and explicit continuation pages.
 function useCursorPage<T>(load: (cursor?: string, signal?: AbortSignal) => Promise<Page<T>>, { readsSuspended = false, sessionRevision = 0, onAuthLost }: ReadSession) {
   const [page, setPage] = useState<Page<T>>({ rows: [], nextCursor: null });
   const [pending, setPending] = useState(true);

@@ -147,7 +147,6 @@ export async function putItemPhoto(
 ): Promise<PhotoMutationResponse> {
   const { data, response } = await api.PUT('/api/beta/items/{id}/photo', {
     params: { path: { id } },
-    // OpenAPI represents binary as string; the serializer below sends the actual Blob.
     body: { file: '', requestId, expectedVersion },
     bodySerializer: () => {
       const form = new FormData();

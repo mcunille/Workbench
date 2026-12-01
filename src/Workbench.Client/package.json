@@ -14,7 +14,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "generate:api": "openapi-typescript openapi/Workbench.Server_beta.json -o src/api/generated.ts",
-    "lint": "oxlint .",
+    "lint": "node scripts/comment-ratchet.mjs && oxlint .",
     "test": "node --no-experimental-webstorage ./node_modules/vitest/vitest.mjs",
     "test:run": "node --no-experimental-webstorage ./node_modules/vitest/vitest.mjs run",
     "typecheck": "tsc -b --pretty false"
