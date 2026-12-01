@@ -36,7 +36,6 @@ internal static partial class SupplierReconciliationQueries
         internal List<RecognitionEventCorrection> RecognitionCorrections { get; private set; } = [];
         internal int UnknownCount { get; private set; }
 
-        // Lookups retain every row: duplicate attribution is evidence, not a value to overwrite.
         internal ILookup<Guid, SupplierItemMovement> MovementsByItem { get; private set; } = null!;
         internal ILookup<(Guid Group, Guid Source), SupplierItemMovement> MovementsByGroupSource { get; private set; } = null!;
         private ILookup<Guid, SupplierItemMovement> movementsById = null!;
@@ -127,7 +126,6 @@ internal static partial class SupplierReconciliationQueries
             result.Attributions = await db.SupplierControlAttributions.AsNoTracking().Where(a => groups.Any(g => g.Id == a.GroupId)).ToListAsync(ct);
             var journals = db.JournalEntries.AsNoTracking().Where(j => j.Sequence <= f.JournalCeiling && j.RecordedAtUtc <= f.RecordedThrough);
             result.Journals = await journals.ToDictionaryAsync(j => j.Id, ct);
-            // Proof TVFs compare the large immutable envelopes inside SQL. Readback only needs identities and dates.
             result.Sources = await db.JournalSourceEvents.AsNoTracking().Where(s => journals.Any(j => j.SourceEventId == s.Id))
                 .Select(s => new JournalSourceEvent
                 {

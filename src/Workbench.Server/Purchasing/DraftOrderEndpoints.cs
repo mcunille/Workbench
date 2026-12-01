@@ -104,7 +104,6 @@ public static class DraftOrderEndpoints
         await database.Database.OpenConnectionAsync(cancellationToken);
         try
         {
-            // The command owns its transaction and computes the fingerprint over this very document.
             await using var command = new SqlCommand($"[Purchasing].[{operation}DraftOrder]", (SqlConnection)database.Database.GetDbConnection())
             { CommandType = CommandType.StoredProcedure };
             command.Parameters.Add(new SqlParameter("@RequestId", SqlDbType.UniqueIdentifier) { Value = requestId });
@@ -150,7 +149,6 @@ public static class DraftOrderEndpoints
         await database.Database.OpenConnectionAsync(cancellationToken);
         try
         {
-            // Deletion owns its transaction and retains immutable receipt evidence for an uncertain retry.
             await using var command = new SqlCommand("[Purchasing].[DeleteDraftOrder]", (SqlConnection)database.Database.GetDbConnection())
             { CommandType = CommandType.StoredProcedure };
             command.Parameters.Add(new SqlParameter("@RequestId", SqlDbType.UniqueIdentifier) { Value = request.RequestId });

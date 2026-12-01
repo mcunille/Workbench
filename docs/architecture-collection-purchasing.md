@@ -125,26 +125,33 @@ scaled integers and four-place rounding for merchandise estimates, without creat
 
 Tenant RLS, tenant-qualified foreign keys, current authenticated authority and restricted SQL
 commands protect both drafts and their immutable request receipts. The runtime cannot directly
-insert, update or delete purchasing rows. Each save atomically records a compact request receipt;
-a versioned server-computed fingerprint rejects reuse of the same request UUID with changed content.
+insert, update or delete purchasing rows. The save command owns the transaction and fingerprints
+the exact canonical document it receives. The versioned fingerprint and compact receipt prevent
+reuse of the same request UUID with changed content.
 Retries return recorded success without executing again. Receipts retain identifiers, resulting
 version and completion time, not historical request/response bodies. Current details are loaded
 separately after success, with explicit comparison if the draft has changed since that save.
 Compact receipts provide duplicate prevention without retaining historical draft bodies; they
 are operational evidence, not a user-visible edit history. Pruning requires an explicit replay-expiry
-contract. Draft deletion clears content while retaining a tombstone for receipt foreign keys and
-the permanent PO reference; this does not offer archive or restore semantics.
+contract. Draft deletion clears content and commits its receipt and tombstone together. The
+tombstone preserves receipt foreign keys and the permanent PO reference.
 
 Updates replace one draft document after rowversion validation. A per-request transaction lock and
 draft row lock serialize competing retries and edits. The authenticated, antiforgery-protected API
-is private/no-store and bounds request bodies before binding. Tenant-scoped browsing uses descending
-updated-time/UUID keyset pagination; it is a live list and refreshes after local saves. The
+is private/no-store. For JSON requests, limit both declared and streamed body sizes and bind from
+the bounded memory buffer. Reject duplicate purchase fields before binding can discard conflicting
+values. Document uploads have their own bounded multipart admission before antiforgery.
+Tenant-scoped browsing uses descending updated-time/UUID keyset pagination. It is a live list
+and refreshes after local saves. The
 [purchasing guide](purchasing.md) owns user-facing recovery behavior.
 
 PO-02 adds reusable tenant-owned suppliers with independently stored contact snapshots on each
 draft. Directory edits do not mutate orders; an explicit draft save applies reviewed snapshot
 changes. The transaction platform belongs to the order and is independent of the supplier link.
 Supplier archival prevents new selections while preserving existing links and snapshots.
+The supplier directory uses the same explicit name collation for result ordering and the keyset
+boundary so continuation advances under the same ordering rules. Preserve explicit website
+schemes during normalization so validation can reject unsupported ones.
 Duplicate supplier names do not establish identity; no name-based merging is implied.
 Social profiles are ordered reference text, not verified external identities or links, and are
 excluded from purchase contact snapshots. Empty profiles are omitted from canonical supplier
@@ -162,8 +169,9 @@ reconciliation principles.
 PO-03 keeps the JSON aggregate. Supplier-based pricing introduced content schema 3 through the single
 current beta command implementation, with one quantity/unit and a per-unit or total-line amount.
 Exact decimal arithmetic calculates line amounts; a fixed total does not require quantity. Beta
-reads project older schema 1/2 entries without writing them. Complete old quotes retain their
-totals; unresolved references and structured quotes remain explicit until the owner resolves them.
+reads project older schema 1/2 entries without writing them. Absent schema 1 quote fields stay
+unknown. Complete old quotes retain their totals. Unresolved references and structured quotes
+remain explicit until the owner resolves them.
 One supplier quantity basis avoids implying a separate inventory count. Older batch rates become
 per-unit prices only when four-place representation preserves the original rounded gross;
 otherwise preserve the line total. Never infer a basis for an unresolved reference price.
@@ -202,6 +210,7 @@ reason and a versioned calculation snapshot. `PurchaseOrderReceipts` binds succe
 the actor, tenant, operation and canonical input. Restricted SQL commands atomically append history,
 update the current projection and save the receipt; tenant RLS and denied direct mutations protect
 both history tables. Existing draft receipt retries still succeed without reapplying old writes.
+A successful commitment replay verifies the original revision and can succeed after an amendment.
 Amendment no-op detection compares decoded content and the order date, retaining array order
 and scalar distinctions; JSON formatting, escaping and member order are not content changes.
 Reject an unchanged amendment before advancing versions, revisions or receipts. This semantic
@@ -215,7 +224,13 @@ acquisition or structured invoice is created. Restricted SQL preparation/finaliz
 serialize capacity and check PO/document versions around provider publication. File changes
 advance the PO rowversion without changing its agreed-content revision. Existing format validation,
 private downloads, exact-request recovery, seven-day retention and paired SQL/blob recovery apply.
-Publish bytes outside parent locks, then recheck versions and current authority before exposing
-the document. Ambiguous publication retains bytes and operation evidence for exact retry or
+File listings read the documents and their parent version in one transaction. Acquire financial
+evidence coordination before taking row locks because append and retention acquire attachment and
+evidence locks in opposite order. Session locks serialize a tenant's exact request UUID across
+replicas while provider I/O runs outside the parent locks. Recheck versions and current authority
+before exposing the document. Downloads verify the stored bytes against the immutable purchase
+document length and digest as well as the storage revision. After authorization, a removal conflict
+can explain current retention eligibility while the durable conflict stays as recorded.
+Ambiguous publication retains bytes and operation evidence for exact retry or
 reconciliation; it must not be treated as permission to delete bytes and restart. Acquisition
 documents retain their independent ownership and lifecycle.
