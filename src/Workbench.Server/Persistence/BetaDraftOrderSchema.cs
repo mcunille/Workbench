@@ -10,7 +10,6 @@ internal static partial class BetaDraftOrderSchema
             foreach (var operation in new[] { "Create", "Update", "Save" })
                 migrationBuilder.Sql($"DROP PROCEDURE [Purchasing].[{operation}DraftOrder{suffix}];");
 
-        // Fingerprint 4 and content schema 3 are retained storage formats, independent of the public beta lifecycle.
         migrationBuilder.Sql(SaveDraft);
         foreach (var operation in new[] { "Create", "Update" })
         {

@@ -9,8 +9,6 @@ internal static partial class FinancialDraftOrderSchema
 
     internal static void Protect(MigrationBuilder migrationBuilder)
     {
-        // Derive the forward command from the installed immutable predecessor. Exact anchors fail
-        // closed if the supported predecessor changes; historical migrations remain untouched.
         var sql = new StringBuilder("DECLARE @Command nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'[Purchasing].[SaveDraftOrderV4]'));\n");
         void Replace(string before, string after)
         {

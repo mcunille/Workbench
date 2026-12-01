@@ -44,6 +44,8 @@ pieces share that context. `Inventory.Acquisitions` has a separate identity and 
 `Inventory.AcquisitionItems` uses tenant-qualified foreign keys and permits at most one current
 acquisition per item. `Inventory.AcquisitionCreationRecords` retains immutable creation replay
 evidence. All three tables use tenant RLS and deny direct runtime writes.
+The partial-date check uses explicit null branches so SQL's unknown comparison result cannot
+admit a month without a year or a day without a month.
 
 Restricted create/update commands check item and acquisition versions. The restricted
 `Inventory.ChangeAcquisitionLink` command atomically connects, replaces, or removes a relationship,
@@ -228,8 +230,9 @@ the actor, tenant, operation and canonical input. Restricted SQL commands atomic
 update the current projection and save the receipt; tenant RLS and denied direct mutations protect
 both history tables. Existing draft receipt retries still succeed without reapplying old writes.
 A successful commitment replay verifies the original revision and can succeed after an amendment.
-Amendment no-op detection compares decoded content and the order date, retaining array order
-and scalar distinctions; JSON formatting, escaping and member order are not content changes.
+After full content validation, amendment no-op detection compares decoded content and the order
+date, retaining array order and scalar distinctions. JSON formatting, escaping and member order
+are ignored.
 Reject an unchanged amendment before advancing versions, revisions or receipts. This semantic
 comparison does not change the exact canonical fingerprint used for request retry identity.
 The unified beta purchase API serves drafts, ordered purchases and paged history. See the

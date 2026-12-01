@@ -1,7 +1,6 @@
 // Copyright (c) 2026 The White Stag Collection.
 namespace Workbench.Server.Persistence;
 
-// Frozen supplier command installed by MakeSupplierProfilesCustom; earlier migrations retain their original SQL.
 internal static class CustomSupplierProfileSchema
 {
     internal const string SaveSupplier = """

@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Workbench.Server.Persistence;
 
-// System key storage has no tenant authority, including during a cold admin sign-in.
 public sealed class DataProtectionKeyDbContext(DbContextOptions<DataProtectionKeyDbContext> options)
     : DbContext(options), IDataProtectionKeyContext
 {

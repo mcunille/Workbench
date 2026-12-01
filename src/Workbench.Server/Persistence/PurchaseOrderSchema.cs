@@ -44,8 +44,6 @@ internal static class PurchaseOrderSchema
               RETURN CONVERT(varchar(21),CONVERT(decimal(21,0),(@Scaled-@Scaled%10000)/10000))+'.'+RIGHT('0000'+CONVERT(varchar(4),@Scaled%10000),4);
             END;
             """);
-        // Extract the complete installed financial validator, including supplier correction checks.
-        // Anchors fail closed rather than silently installing a reduced validation boundary.
         migration.Sql("""
             DECLARE @Source nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'Purchasing.SaveDraftOrder'));
             DECLARE @Start int=CHARINDEX(N'DECLARE @Fields TABLE',@Source),@End int=CHARINDEX(N'DECLARE @CurrentVersion binary(8)',@Source);
