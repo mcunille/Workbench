@@ -7,8 +7,8 @@ welcome.
 ## Development prerequisites
 
 The repository pins .NET SDK `10.0.402` and supports stable Node.js `>=26.8.0 <27` and npm
-`>=11.19.0 <12`. CI, Docker, and version-manager selectors follow the latest Node.js v26 release;
-verification enforces the supported ranges. Use PowerShell 7 for the checked-in scripts and a
+`>=11.19.0 <13`. CI, Docker, and version-manager selectors follow the latest Node.js v26 release.
+The bundled npm is supported. Verification enforces both ranges. Use PowerShell 7 for the checked-in scripts and a
 Linux-container Docker engine for container verification. Update toolchain requirements together
 with their locks, CI setup, documentation, and smoke evidence.
 

@@ -122,7 +122,7 @@ try {
     $global:workbenchNodeVersion = 'v26.8.1'
     $global:workbenchNodeExitCode = 0
     $global:LASTEXITCODE = 0
-    # GIVEN bundled npm 11 updates, older versions, a new major, and invalid output
+    # GIVEN bundled npm 11, stable npm 12, and unsupported or invalid versions
     $npmCheck = $ast.Find({
         param($node)
         $node -is [Management.Automation.Language.CommandAst] -and
@@ -135,8 +135,10 @@ try {
         @{ Version = '11.99.99'; ExitCode = 0; Accepted = $true },
         @{ Version = '11.18.99'; ExitCode = 0; Accepted = $false },
         @{ Version = '10.99.99'; ExitCode = 0; Accepted = $false },
-        @{ Version = '12.0.0'; ExitCode = 0; Accepted = $false },
-        @{ Version = '11.19.0-rc.1'; ExitCode = 0; Accepted = $false },
+        @{ Version = '12.0.0'; ExitCode = 0; Accepted = $true },
+        @{ Version = '12.2.3'; ExitCode = 0; Accepted = $true },
+        @{ Version = '13.0.0'; ExitCode = 0; Accepted = $false },
+        @{ Version = '12.2.3-rc.1'; ExitCode = 0; Accepted = $false },
         @{ Version = 'invalid'; ExitCode = 0; Accepted = $false },
         @{ Version = '11.19.0'; ExitCode = 1; Accepted = $false }
     )) {
@@ -146,7 +148,7 @@ try {
         # WHEN verification checks the installed npm version
         try { & ([scriptblock]::Create($npmCheck.Extent.Text)) }
         catch { $accepted = $false }
-        # THEN stable npm 11 releases from 11.19.0 are admitted and all other cases are rejected.
+        # THEN stable npm releases from 11.19.0 through the 12.x series are accepted.
         if ($accepted -ne $case.Accepted) {
             throw "Unexpected npm admission for $($case.Version) (exit $($case.ExitCode)): accepted=$accepted."
         }

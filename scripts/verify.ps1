@@ -90,7 +90,7 @@ try {
     Assert-NativeCommandSucceeded 'Git checkout revision'
     Assert-ToolVersion 'dotnet' '10.0.402' { dotnet --version }
     Assert-ToolVersion 'Node.js' -MinimumVersion '26.8.0' -MaximumVersionExclusive '27.0.0' -ReadVersion { node --version }
-    Assert-ToolVersion 'npm' -MinimumVersion '11.19.0' -MaximumVersionExclusive '12.0.0' -ReadVersion { npm --version }
+    Assert-ToolVersion 'npm' -MinimumVersion '11.19.0' -MaximumVersionExclusive '13.0.0' -ReadVersion { npm --version }
     Assert-DocumentationCurrent
     dotnet restore Workbench.slnx --locked-mode
     Assert-NativeCommandSucceeded 'dotnet restore --locked-mode'
