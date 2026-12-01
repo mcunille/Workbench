@@ -2,6 +2,12 @@
 
 ## Editing and recovery
 
+For collection edits, archive, and restore, retain the proposed changes and original version after
+an uncertain acknowledgment. Reload saved state for review before offering a new attempt with a
+fresh version. Matching saved values establish the current state, without proving which request
+committed. If another session archives the item, preserve the open draft for reference and disable
+reconciliation against the archived record.
+
 Recovery text comes from explicitly supplied business fields. Credentials, request metadata
 and authentication state must stay out of the copyable text. Preference changes still apply
 for the current page if preference storage is unavailable.

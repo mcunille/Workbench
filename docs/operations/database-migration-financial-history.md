@@ -2,6 +2,12 @@
 
 [Return to the migration compatibility matrix](database-migration-compatibility.md#migration-compatibility-matrix).
 
+The historical item-restoration integration at `13e05c7` exercised `AddOnlineRecovery` as the
+predecessor. Its upgrade and one-step Down retained recovery reports, missing-file dispositions,
+procedure definitions, permissions, and tenant predicates. Earlier supported offline manifests
+remained accepted. All 26 targeted migration, restoration-database, and blob-recovery checks
+passed at that revision.
+
 | Migration ID | Predecessor | Compatibility and retained-data obligations | Down behavior |
 | --- | --- | --- | --- |
 | `20260904061204_InitialSchema` | Empty database | Initial tenant, identity, and security-audit tables; not a current runtime baseline. | Drops base tables; no destructive-data guard. |

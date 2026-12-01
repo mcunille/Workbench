@@ -4,9 +4,9 @@
 
 ### Collection records export
 
-Collection export retrieves current item and acquisition facts as CSV v2. The
-[H7 design](specs/2026-09-08-h7-collection-export.md) introduced CSV v1;
-[H12](specs/2026-09-11-h12-acquisition-export.md) added acquisition-aware CSV and ZIP v2.
+Collection export retrieves current item and acquisition facts as CSV v2.
+[H12](specs/2026-09-11-h12-acquisition-export.md) added acquisitions to the original CSV and ZIP
+formats. The format guide also documents [how to decode earlier downloads](collection-export.md#previously-downloaded-version-1-files).
 Collectors explicitly select active records or active plus archived records; search and loaded pages
 do not narrow the export. A bounded SERIALIZABLE read under the existing web principal and tenant
 RLS captures one collection state. Range locks cover the selected scope and ordering, and related
@@ -14,6 +14,9 @@ acquisition reads stay in that transaction. Release locks before encoding and de
 one bounded row at a time into the response buffer. Concurrent writes may briefly wait. Preparation
 fails without a file above 10,000 records or 32 MiB, after a 30-second
 preparation deadline, or on database failure. Each application instance admits two preparations.
+Revisit row-versioned snapshot isolation only if measured blocking warrants changing the database
+contract. Synchronous preparation with explicit limits avoids durable job authorization, expiry, and
+orphan cleanup. Larger exports would require revisiting that lifecycle.
 
 The authenticated, antiforgery-protected POST `/api/beta/items/export` buffers a complete private CSV
 attachment and resolves the protected session cookie afresh before returning it. Preparation
@@ -100,9 +103,25 @@ of a competing insert. After the failed insert transaction ends, replay reads th
 the tenant filter. The first edit captures the original creation fields atomically with the update.
 Replay reads the snapshot after the item, so an absent snapshot means the previously read fields
 still represent creation. Edit responses read saved details before releasing the write lock.
-Drafts stay in memory to avoid leaving private collection data
-in browser storage after authentication ends. Bounded chronological traversal keeps every item
-reachable without an unbounded query; it does not promise a frozen collection snapshot.
+Descriptive edits, photo changes, archive, and restore share a rowversion so concurrent commands
+cannot independently succeed from the same baseline. A photo-only change can require a new
+decision about a text draft. Authorized direct reads still expose archived details and the current
+photo, but archived items reject descriptive writes and photo publication. Archive and restore
+retain identity, creation evidence, and the photo. An earlier restore token cannot undo a later
+re-archive. See [client recovery](client-editing-and-transport.md#editing-and-recovery).
+
+### Collection search
+
+Active and archived browsing have separate endpoints and apply their scope before search and
+pagination. Search trims the query, accepts up to 200 UTF-16 code units, and rejects NUL. It matches
+a contiguous literal substring within each field independently, preserving accent differences and
+ignoring case. Full-text token matching would change those semantics, and client filtering would miss
+unloaded records. Cursor ordering follows creation time and item ID. Each page reflects its own
+committed read. Revisit indexing with representative measurements. The September 2026 synthetic
+search plans scanned the item table at 5,000 rows per tenant. The sparse archive sample used
+100 archived rows out of 5,000. Both measurements came from single requests.
+
+### Inventory domain foundation
 
 The accepted [inventory foundation](specs/2026-09-06-inventory-domain-foundation.md) separates
 classification, individual/lot tracking, measurements, stock movements, composition, acquisition,

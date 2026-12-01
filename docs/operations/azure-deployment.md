@@ -1,8 +1,7 @@
 # Azure deployment operations
 
-Use this ordered entry point for Azure installation and operation. The
-[accepted design](../specs/2026-09-05-azure-deployment.md) defines the target and
-[infra/azure](../../infra/azure/main.bicep) implements configuration. The
+Use this ordered entry point for Azure installation and operation.
+[Infra/azure](../../infra/azure/main.bicep) implements the configuration. The
 [current acceptance matrix](production-readiness.md) owns recorded completion, deferrals and limits;
 [dated evidence](deployment-verification.md) does not establish that later revisions are deployed.
 Provisioning, DNS, public ingress, deployment, traffic changes and cleanup each retain their
@@ -342,8 +341,9 @@ dependency outages/readiness; exporter redaction; rollout and rollback; paired r
 The original general design target is at least 30 genuine idle-to-ready samples, reporting p50/p95/max and first authenticated request
 latency, image size, SQL state and concurrent load. Local startup is not an Azure cold-start sample.
 Review the design if cold p95 exceeds 15 seconds, warm errors exceed 1%, SQL CPU exceeds 70%, queue age
-exceeds five minutes, or 30-day projected cost exceeds equivalent App Service by 20%. No automatic
-topology change is authorized by a threshold breach.
+exceeds five minutes, 30-day projected cost exceeds equivalent App Service by 20%, or meeting latency
+targets requires keeping a web replica running for most operating hours. No automatic topology
+change is authorized by a threshold breach.
 
 For this installation the operator accepted the one measured 27.943-second cold start, retained min/max
 0/1 to avoid an always-on replica, and declined more samples and measured cost comparison. Record
