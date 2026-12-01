@@ -13,7 +13,7 @@ function Assert-Fails([scriptblock]$Action, [string]$Pattern) {
     try { & $Action } catch { if ($_.Exception.Message -match $Pattern) { return }; throw }
     throw "Expected failure: $Pattern"
 }
-# GIVEN all required CI jobs, including the hook's Windows/Linux tooling contracts.
+# GIVEN all required CI jobs, including the Windows/Linux launcher contracts.
 $required = @('design-tooling-contracts', 'local-setup-contracts', 'deployment-contracts', 'verify', 'server-tests', 'container-smoke')
 $needs = @{}; foreach ($name in $required) { $needs[$name] = @{ result = 'success' } }
 # WHEN the aggregate checks successful results THEN it accepts every required job.

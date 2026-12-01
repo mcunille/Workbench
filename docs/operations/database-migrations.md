@@ -186,7 +186,11 @@ and readiness procedures. Verify fresh creation and upgrade from the immediate s
 with retained tenant/identity data and affected collection records, photos, pending/completed photo
 operations, and immutable replay evidence. Collection additions require no item backfill.
 
-Run all four drills against disposable real SQL Server databases:
+Use the full `./scripts/verify.ps1` gate for delivery. Its Release server suite runs the four
+migration drills and the restricted-principal checks against disposable real SQL Server databases
+and retains the partition results and timings under `artifacts/verification/<run-id>/server-tests/`.
+
+For focused iteration or recovery investigation, select the relevant command:
 
 ```powershell
 ./scripts/verify-migrations.ps1 -Scenario Clean
@@ -196,9 +200,8 @@ Run all four drills against disposable real SQL Server databases:
 ./scripts/verify-database-permissions.ps1
 ```
 
-The full `./scripts/verify.ps1` gate runs all migration drill tests once in the unfiltered Release
-server suite and retains outcomes/timings in `artifacts/test-results/*.trx`. Focused scenario reruns
-retain console logs in `artifacts/migrations/`. Clean applies every migration to an empty database.
+Focused migration scenarios retain console logs in `artifacts/migrations/`. Clean applies every
+migration to an empty database.
 For the initial release, Upgrade starts at `InitialSchema`; later releases use the previous supported
 release. The historical ReversibleRollback scenario now verifies that blob metadata refuses
 destructive Down. RestoreRollback validates restored-schema recovery and mandatory sanitation.

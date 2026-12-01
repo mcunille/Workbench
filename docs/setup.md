@@ -139,17 +139,14 @@ operator-connection and password files and the exact target database name. Follo
 for provision, disable, password reset and session revocation. Never put an operator connection
 into the web configuration or replace the tenant login with this separate identity.
 
-For local verification install .NET SDK **10.0.402** and stable Node.js **>=26.8.0 <27**.
-Use the bundled npm or another stable npm version in **>=11.19.0 <13**. Install Playwright Chromium
-before browser tests:
+For local verification, install the [contributor prerequisites](../CONTRIBUTING.md#development-prerequisites)
+and install Playwright Chromium before browser tests:
 
 ```powershell
 npm ci --prefix tests/Workbench.BrowserTests --ignore-scripts --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { throw 'Browser dependency install failed.' }
 node tests/Workbench.BrowserTests/node_modules/@playwright/test/cli.js install chromium
 if ($LASTEXITCODE -ne 0) { throw 'Browser install failed.' }
-./scripts/verify.ps1
-./scripts/smoke-container.ps1
 ```
 
 See [Contributing](../CONTRIBUTING.md) for focused iteration and delivery gates, and the

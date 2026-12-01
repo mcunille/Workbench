@@ -25,8 +25,8 @@ a bare `tsc --noEmit` against an empty solution-style config is not equivalent.
 At migration time, the client does not declare `@vitest/coverage-v8`. The helper checks for an
 installed provider and fails clearly if missing; it does not install packages interactively.
 Adding a matching provider and updating the lockfile is separate dependency setup, outside this
-skill's behavior-preserving scope. Report this limitation and follow the skill's coverage-shortfall
-rule; do not claim a measured percentage without a report.
+skill's behavior-preserving scope. Report the limitation when it affects the evidence available
+for the refactor.
 
 Once the matching provider is available:
 

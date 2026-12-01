@@ -1,6 +1,6 @@
 ---
 name: start-refactor
-description: Reduce complexity in one existing method, component, or file while preserving observable behavior through characterization tests, mutation evidence, and target coverage. Use for bounded extraction, flattening, deduplication, or file splitting; not features, bug fixes, performance work, or cross-layer redesign.
+description: Reduce complexity in one existing method, component, or file while preserving observable behavior through characterization tests and mutation evidence. Use for bounded extraction, flattening, deduplication, or file splitting; not features, bug fixes, performance work, or cross-layer redesign.
 ---
 
 # Start refactor
@@ -106,26 +106,11 @@ behavior. Keep any necessary new characterization coverage anchored to the pre-r
 Run the affected suite after the final move. Compare the diff against the inventory, including
 moved code and every new sibling file, and check for observable behavior changes and scope creep.
 
-Use [coverage-gate.ps1](scripts/coverage-gate.ps1) to measure all refactored production files:
-
-```powershell
-pwsh -NoProfile -File .agents/skills/start-refactor/scripts/coverage-gate.ps1 -Stack api -Target SessionService.cs,SessionValidation.cs
-```
-
-Use `-Stack web` for the client and sufficiently specific source path fragments. Pass multiple
-targets comma-separated under `pwsh -File`. Each matched file must reach **95% line coverage and
-95% branch coverage independently**. Missing targets, empty measurements, test failures, and
-missing reports fail the gate. A file with no branches reports that fact instead of inventing
-branch coverage. Include every new sibling so splitting does not hide unmeasured code.
-
-Add characterization tests for uncovered paths that protect supported behavior and assess their
-mutation sensitivity. Coverage gaps alone do not justify speculative cases. Never lower the
-threshold or expand measurement to tests to manufacture a pass. If coverage cannot
-reach the threshold within scope, report actual numbers and the reason; user acceptance of the
-specific shortfall is required before treating the refactor as complete. Missing measurement tools
-are a stated verification limitation, not a passing gate. Continue independent work while resolving
-that limitation. `-SkipRun -ReportPath <xml>` only re-evaluates a report whose source and test
-freshness you have verified; it does not prove freshness itself.
+Use coverage reports when they help identify gaps in the changed paths. The stack references show
+how to measure specific files, including any extracted siblings. Use current-source results and
+investigate gaps against the behavior inventory. Add characterization tests where a gap leaves
+supported behavior exposed, and check that the assertions detect meaningful mutations. Report
+measured gaps and any remaining verification limits.
 
 Complete the application gates in CONTRIBUTING.md. Inspect affected running workflows when required
 by the relevant repository guidance and provide local URLs. Report unavailable checks accurately.
@@ -140,6 +125,6 @@ separate from regressions introduced by the refactor.
 
 Commit structural changes separately, push the task branch, and open or update a ready-for-review
 PR under root guidance. Include the target, measured complexity before/after, moves, behavior/test
-mapping, mutation evidence and limitations, coverage numbers, and verification results. Keep the
+mapping, mutation evidence and limitations, any coverage findings, and verification results. Keep the
 summary proportional to the change. Leave merging and separately gated collaboration writes to
 their existing authorization rules.

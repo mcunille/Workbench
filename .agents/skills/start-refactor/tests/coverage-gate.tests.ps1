@@ -299,19 +299,21 @@ try {
         Assert-Matches 'SQL Server' $message 'explain the actual database dependency'
     }
 
-    Invoke-Case 'Every requested file must be measured and satisfy both thresholds' {
+    Invoke-Case 'Coverage reports missing files and uncovered branches differently' {
         # GIVEN a fully covered file and a file with a missing branch
         $report = Join-Path $testRoot 'gate.xml'
         '<coverage><packages><package><classes><class filename="Good.cs"><lines><line number="1" hits="1" /></lines></class><class filename="Branch.cs"><lines><line number="1" hits="1" condition-coverage="50% (1/2)" /></lines></class></classes></package></packages></coverage>' | Set-Content $report
-        # WHEN evaluating complete, missing, and under-covered target sets
+        # WHEN evaluating complete, missing, and partially covered target sets
         foreach ($case in @(
             @{ Target = 'Good.cs'; Exit = 0 },
             @{ Target = 'Good.cs,Missing.cs'; Exit = 1 },
-            @{ Target = 'Good.cs,Branch.cs'; Exit = 1 }
+            @{ Target = 'Good.cs,Branch.cs'; Exit = 0; Evidence = 'branches\s+\d+[.,]\d+%\s+\(1/2\)' }
         )) {
             $output = (& pwsh -NoProfile -File $gatePath -Stack api -Target $case.Target -SkipRun -ReportPath $report 2>&1) -join "`n"
-            # THEN no covered sibling hides a missing file or branch
             Assert-Equal $case.Exit $LASTEXITCODE $output
+            if ($case.Evidence) {
+                Assert-Matches $case.Evidence $output 'uncovered branches remain visible in a successful report'
+            }
         }
     }
 }

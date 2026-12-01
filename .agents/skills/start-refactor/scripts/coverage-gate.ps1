@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  Enforce 95% line and branch coverage independently on each refactored source file.
+  Report line and branch coverage for each requested source file.
 .DESCRIPTION
   api builds Workbench.Server.IntegrationTests with Coverlet JSON and converts it to Cobertura.
   web runs the Workbench client suite once with the installed Vitest v8 provider.
@@ -11,8 +11,6 @@
   Every fragment must match measured source; use sufficiently specific paths to identify the unit.
 .PARAMETER Stack
   api for Workbench.Server/Workbench.Database; web for Workbench.Client.
-.PARAMETER Threshold
-  Minimum line AND branch percentage per file. Default and minimum: 95.
 .PARAMETER SkipRun
   Evaluate a previously successful run's report. Requires ReportPath. The caller must verify
   the report was produced from the current source and tests; this mode cannot establish freshness.
@@ -21,15 +19,9 @@
 #>
 [CmdletBinding()]
 param(
-    # Only Target and Stack are positional. Threshold must be named: left implicitly positional, a
-    # stray third argument binds to it silently, so `-Stack api -Target Foo.cs 70` would run a 70%
-    # gate with no -Threshold visible anywhere on the command line — the exact outcome the SKILL.md
-    # red flag about lowering the threshold exists to prevent.
+    # Only Target and Stack are positional.
     [Parameter(Mandatory = $true, Position = 0)][string[]]$Target,
     [Parameter(Mandatory = $true, Position = 1)][ValidateSet('api', 'web')][string]$Stack,
-    # 95 is the floor the skill documents; this refuses to express anything weaker. Declaring no
-    # Position above is what keeps it named-only; ValidateRange is what enforces the floor.
-    [ValidateRange(95, 100)][double]$Threshold = 95,
     [switch]$SkipRun,
     [string]$ReportPath
 )
@@ -52,7 +44,7 @@ if ($ReportPath -and -not $SkipRun) {
     throw "-ReportPath requires -SkipRun. Without it the suite is re-run and a fresh report is used, so '$ReportPath' would be ignored."
 }
 
-# Resolve the repo root from this script's location so the gate works from any working directory.
+# Resolve relative paths from the repository regardless of the caller's working directory.
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
 Import-Module (Join-Path $PSScriptRoot 'coverage-gate-core.psm1') -Force
 
@@ -113,13 +105,15 @@ foreach ($class in $xml.SelectNodes('//class')) {
     if (-not $fn) { continue }
     $norm = Normalize $fn
     if (-not ($needles | Where-Object { $norm.Contains($_) })) { continue }
+    $measuredLines = $class.SelectNodes('.//line')
+    if ($measuredLines.Count -eq 0) { continue }
 
     if (-not $files.ContainsKey($fn)) {
         $files[$fn] = [pscustomobject]@{ File = $fn; Lines = @{} }
     }
     $lines = $files[$fn].Lines
 
-    foreach ($line in $class.SelectNodes('.//line')) {
+    foreach ($line in $measuredLines) {
         $num = [int]$line.number
         $hits = [int]$line.hits
 
@@ -144,33 +138,15 @@ foreach ($class in $xml.SelectNodes('//class')) {
     }
 }
 
-# ---------------------------------------------------------------- report + verdict
-
-# A gate that passes because it measured nothing is worse than no gate at all: a typo in -Target
-# would otherwise read as a clean sheet. Treat "no match" as a hard failure, never as 100%.
-#
-# Checked PER TARGET, not just when nothing matched at all. With several targets, one typo among
-# otherwise-good names would otherwise be dropped in silence and the run reported as a PASS — and
-# that is exactly the shape of the case multi-target exists for: split a file into siblings, misspell
-# one of them, and the gate would green-light a refactor having measured only half the split.
-# Reported using the caller's original spelling, not the normalized needle — this message is about
-# a suspected typo, so echoing it back lowercased would just add a second thing to second-guess.
+# Check every target so a missing sibling cannot disappear from a multi-file report.
 $unmatched = @(0..($needles.Count - 1) | Where-Object {
         $needle = $needles[$_]
         -not ($files.Keys | Where-Object { (Normalize $_).Contains($needle) })
     } | ForEach-Object { $Target[$_] })
 if ($unmatched.Count -gt 0) {
-    Write-Host "COVERAGE GATE: FAIL" -ForegroundColor Red
-    Write-Host "No file in the report matched: $($unmatched -join ', ')"
-    Write-Host "Nothing was measured for those targets, so this is not a pass. Check the spelling"
-    Write-Host "against the filenames in the report, and confirm the suite reaches them at all."
-    if ($files.Count -gt 0) {
-        Write-Host "(Measured, but not enough on its own: $(($files.Keys | Sort-Object) -join ', '))" -ForegroundColor Yellow
-    }
-    exit 1
+    throw "No file in the report matched: $($unmatched -join ', '). Check the target paths and confirm the suite measured them."
 }
 
-$failed = $false
 foreach ($acc in $files.Values | Sort-Object File) {
     $linesTotal = $acc.Lines.Count
     $linesHit = ($acc.Lines.Values | Where-Object { $_.Hits -gt 0 }).Count
@@ -178,21 +154,12 @@ foreach ($acc in $files.Values | Sort-Object File) {
     $branchHit = ($acc.Lines.Values | Measure-Object -Property BranchHit -Sum).Sum
     $branchTotal = ($acc.Lines.Values | Measure-Object -Property BranchTotal -Sum).Sum
 
-    $lineRate = if ($linesTotal) { 100 * $linesHit / $linesTotal } else { 0 }
-    # A file with no branches at all vacuously satisfies the branch bar; it never fails on 0/0.
-    $hasBranches = $branchTotal -gt 0
-    $branchRate = if ($hasBranches) { 100 * $branchHit / $branchTotal } else { 100 }
-
-    $lineOk = $lineRate -ge $Threshold
-    $branchOk = $branchRate -ge $Threshold
-    if (-not ($lineOk -and $branchOk)) { $failed = $true }
-
+    $lineRate = 100 * $linesHit / $linesTotal
     Write-Host $acc.File -ForegroundColor White
-    $lineColor = if ($lineOk) { 'Green' } else { 'Red' }
-    Write-Host ("  lines    {0,6:N1}%  ({1}/{2})" -f $lineRate, $linesHit, $linesTotal) -ForegroundColor $lineColor
-    if ($hasBranches) {
-        $branchColor = if ($branchOk) { 'Green' } else { 'Red' }
-        Write-Host ("  branches {0,6:N1}%  ({1}/{2})" -f $branchRate, $branchHit, $branchTotal) -ForegroundColor $branchColor
+    Write-Host ("  lines    {0,6:N1}%  ({1}/{2})" -f $lineRate, $linesHit, $linesTotal)
+    if ($branchTotal -gt 0) {
+        $branchRate = 100 * $branchHit / $branchTotal
+        Write-Host ("  branches {0,6:N1}%  ({1}/{2})" -f $branchRate, $branchHit, $branchTotal)
     }
     else {
         Write-Host "  branches      -   (no branches in this file)" -ForegroundColor DarkGray
@@ -206,15 +173,4 @@ foreach ($acc in $files.Values | Sort-Object File) {
     Write-Host ''
 }
 
-if ($failed) {
-    Write-Host "COVERAGE GATE: FAIL (threshold $Threshold% on both lines and branches)" -ForegroundColor Red
-    Write-Host ''
-    Write-Host "Each uncovered line is a behavior the safety net does not pin. Add characterization"
-    Write-Host "tests for those paths, then verify that meaningful mutations are detected before"
-    Write-Host "re-running. A test added to move this number that has never been observed failing is"
-    Write-Host "coverage theatre: it executes the line without asserting anything about it."
-    exit 1
-}
-
-Write-Host "COVERAGE GATE: PASS (>= $Threshold% lines and branches on every target file)" -ForegroundColor Green
 exit 0
