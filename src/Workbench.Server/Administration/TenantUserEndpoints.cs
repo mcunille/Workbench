@@ -114,7 +114,6 @@ public static class TenantUserEndpoints
         await using var transaction = await database.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             cancellationToken);
-        // Serialize user state transitions with accounting membership changes before either reads users/roles.
         var membershipLock = "Accounting.Roles:" + actor.TenantId.ToString("D").ToLowerInvariant();
         await database.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @LockResult int;

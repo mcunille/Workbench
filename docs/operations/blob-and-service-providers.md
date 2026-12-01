@@ -126,8 +126,11 @@ Public recovery and invitations default to disabled outside Development. Enable 
 secret `Password`), `Sender`, and canonical HTTPS `PublicOrigin`. Opportunistic TLS, invalid certificates,
 plaintext authentication, and origins with paths/query/userinfo are refused. Use the operating system
 trust store for an organizational CA. Never disable certificate validation.
+SMTP delivery leaves protocol logging disabled so authentication and message content stay out of logs.
 
 For Graph, configure `Graph:MailboxId` with the shared mailbox object ID, `Graph:ManagedIdentityClientId` with the dedicated mail identity client ID, and `Graph:PublicOrigin` matching the application HTTPS `PublicOrigin`. Attach the mail identity only to the worker and grant Exchange application RBAC `Application Mail.Send` only for that mailbox. Do not grant tenant-wide Graph mail application permissions. The web process validates settings and queues messages without acquiring a mail token. Verify a real send and an out-of-scope mailbox denial before enabling public operations. Graph configuration validation is not a live authorization check.
+Graph credential exceptions can wrap temporary managed-identity outages. The durable queue applies
+its retry and attempt limits to those failures.
 
 Requests commit the identity operation and a purpose-bound encrypted outbox payload in the same SQL
 transaction. The delivery worker decrypts the persisted payload during normal execution; web and worker

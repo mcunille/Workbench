@@ -13,7 +13,6 @@ public sealed class DummyPasswordHash
     {
         lock (_gate)
         {
-            // Retain only the hash, never the request-scoped hasher or user.
             return _hash ??= hasher.HashPassword(user, "dummy-password-never-accepted");
         }
     }

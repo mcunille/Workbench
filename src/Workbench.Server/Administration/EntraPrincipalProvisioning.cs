@@ -101,7 +101,6 @@ public static class EntraPrincipalProvisioning
         }
         foreach (var principal in principals)
         {
-            // Azure SQL application users use the client ID; principal IDs belong to Azure RBAC/Exchange.
             var sid = principal.GetSqlSid();
             await using var command = new SqlCommand($"""
                 IF USER_ID(N'{principal.Name}') IS NOT NULL AND NOT EXISTS
