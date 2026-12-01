@@ -177,13 +177,8 @@ function Read-ServerTestDurations {
     }
 }
 
-function Assert-DistributedServerVerification {
-    param(
-        [string]$SourceGatePath, [string[]]$HostRoots, [string]$ExpectedCheckoutRevision,
-        [string]$ExpectedSourceHash, [string]$ExpectedDurationSha256,
-        [System.Collections.IDictionary]$Durations = @{}, [double]$FallbackSeconds = 1
-    )
-    if ($HostRoots.Count -ne 2) { throw 'Expected exactly two host artifacts.' }
+function Assert-SourceReleaseVerification {
+    param([string]$SourceGatePath, [string]$ExpectedCheckoutRevision, [string]$ExpectedSourceHash)
     $sourceRoot = Split-Path $SourceGatePath -Parent
     $source = Get-Content -LiteralPath $SourceGatePath -Raw -ErrorAction Stop | ConvertFrom-Json
     $stages = @(Get-Content -LiteralPath (Join-Path $sourceRoot 'stages.json') -Raw -ErrorAction Stop | ConvertFrom-Json)
@@ -198,6 +193,16 @@ function Assert-DistributedServerVerification {
     if ($source.CheckoutRevision -cne $ExpectedCheckoutRevision -or $source.SourceHash -cne $ExpectedSourceHash) {
         throw 'Source/release source identity differs.'
     }
+}
+
+function Assert-DistributedServerVerification {
+    param(
+        [string]$SourceGatePath, [string[]]$HostRoots, [string]$ExpectedCheckoutRevision,
+        [string]$ExpectedSourceHash, [string]$ExpectedDurationSha256,
+        [System.Collections.IDictionary]$Durations = @{}, [double]$FallbackSeconds = 1
+    )
+    if ($HostRoots.Count -ne 2) { throw 'Expected exactly two host artifacts.' }
+    Assert-SourceReleaseVerification $SourceGatePath $ExpectedCheckoutRevision $ExpectedSourceHash
     $supportedProject = 'tests/Workbench.Server.IntegrationTests/Workbench.Server.IntegrationTests.csproj'
     $runIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $reference = $null

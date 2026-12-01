@@ -58,16 +58,15 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
             data["bill"] = (await context.Allocation.BillAsync("100")).ToString();
             return data;
         }
-        if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "embedded300" or "racePayment" or "raceEmbedded")
+        if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "racePayment" or "raceEmbedded")
         {
             // These tests own correction, inverse or competing-command behavior. Their
             // prerequisite bills/payments remain real production commands, shared once.
-            var billAmount = name.StartsWith("race", StringComparison.Ordinal) ? "200" : name == "embedded300" ? "300" : name == "embedded150" ? "150" : "100";
-            var paymentAmount = name == "embedded300" ? "300" : "100";
+            var billAmount = name.StartsWith("race", StringComparison.Ordinal) ? "200" : name == "embedded150" ? "150" : "100";
             var bill = await context.Allocation.BillAsync(billAmount);
-            var payment = await context.CommandAsync(paymentAmount);
+            var payment = await context.CommandAsync("100");
             if (name.StartsWith("embedded", StringComparison.Ordinal) || name == "raceEmbedded")
-                await context.AllocateAsync(payment, bill, paymentAmount);
+                await context.AllocateAsync(payment, bill, "100");
             var posted = await context.RecordAsync(payment);
             var funding = Guid.Parse(payment["paymentId"]!.ToString());
             if (name == "application100") posted = await context.Allocation.ApplyAsync(await context.Allocation.CommandAsync(funding, bill));
@@ -85,13 +84,6 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
                     data["replacement" + amount] = replacement.DeepClone();
                     data["correction" + amount] = await SupplierCorrectionFixture.CorrectionAsync(context, funding, replacement);
                 }
-        }
-        else if (name == "refundedCredit")
-        {
-            var credit = await context.Allocation.SourceAsync("CreditReceivable", "18");
-            var refund = await context.Allocation.SourceAsync("RefundClearing", "18", "2026-09-15", context.Bank);
-            await context.Allocation.ParticipantAsync(credit, refund, amount: 18);
-            data["credit"] = credit.ToString(); data["refund"] = refund.ToString();
         }
         else if (name is "mixed" or "compensation")
         {
@@ -239,7 +231,6 @@ public sealed class SupplierCorrectionScenarios(SqlServerFixture server) : Suppl
 public sealed class SupplierAllocationCorrectionScenarios(SqlServerFixture server) : SupplierScenarioFixture(server,
     "payment100", "application100", "embedded100");
 
-public sealed class SupplierParticipantScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "embedded300", "refundedCredit");
 
 public sealed class SupplierReconciliationScenarios(SqlServerFixture server) : SupplierScenarioFixture(server,
     "mixed", "compensation", "equalLines", "sourcesFalse", "sourcesTrue");

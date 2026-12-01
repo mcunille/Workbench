@@ -6,11 +6,19 @@ function Get-RequiredVerificationStages {
 }
 
 function Assert-RequiredCiJobs {
-    param([Parameter(Mandatory)][System.Collections.IDictionary]$Needs)
-    foreach ($name in @('design-tooling-contracts', 'local-setup-contracts', 'deployment-contracts', 'verify', 'server-tests', 'container-smoke')) {
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Needs,
+        [ValidateSet('full', 'source-release')][string]$Scope = 'full'
+    )
+    foreach ($name in @('verification-scope', 'design-tooling-contracts', 'local-setup-contracts', 'deployment-contracts', 'verify', 'container-smoke')) {
         if (-not $Needs.Contains($name) -or $Needs[$name].result -cne 'success') {
             throw "Required CI job '$name' did not succeed (missing, failed, cancelled, or skipped)."
         }
+    }
+    if ($Needs['verification-scope'].outputs.scope -cne $Scope) { throw 'Verification scope disagrees with the checkout.' }
+    $expectedServerResult = if ($Scope -ceq 'source-release') { 'skipped' } else { 'success' }
+    if (-not $Needs.Contains('server-tests') -or $Needs['server-tests'].result -cne $expectedServerResult) {
+        throw "Required CI job 'server-tests' did not report '$expectedServerResult' for scope '$Scope'."
     }
 }
 

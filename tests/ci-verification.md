@@ -1,10 +1,27 @@
 # CI verification
 
-Hosted CI runs the source/release checks and two server jobs in parallel. Each server job
+Hosted CI runs the source/release checks and applicable server jobs in parallel. Each server job
 builds from the event checkout and runs two of four whole-class cohorts, with at most two
 SQL workers per host. The named required gate joins the source/release receipt and both
 server artifacts. It checks checkout and source identity, the duration dataset, the exact
 inventory, and passing results for every cohort.
+
+## Verification scope
+
+CI requires the full server test suite on pushes to `main` and for pull requests touching
+server code, migrations, generated API contracts, dependencies, tooling, deployment, or any
+path outside the allowlist. Only `README.md`, Markdown under `docs/` other than agent
+instructions, and TypeScript, TSX, or CSS under `src/Workbench.Client/src/` other than
+the generated API file qualify for reduced scope. Renames are evaluated as a deletion
+and an addition. The checked-out merge commit must have the event's base and head as its
+first and second parents. An empty or unavailable comparison uses the full scope.
+
+The required gate recomputes scope from that checkout. It requires the scope job's report
+to match, validates the current source/release receipt in either scope, and accepts a
+skipped server job only in the reduced scope. Setup, deployment, browser, client, published
+output, and container smoke still run. Reduced runs do not produce server timing evidence.
+
+## Local verification
 
 Run `./scripts/verify.ps1` for complete local verification. The hosted
 `-StageGroup SourceRelease` invocation covers only client, browser, and published-output
