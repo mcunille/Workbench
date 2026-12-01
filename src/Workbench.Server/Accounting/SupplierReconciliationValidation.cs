@@ -35,7 +35,7 @@ internal static partial class SupplierReconciliationQueries
 
         // Prove complete source/item effects, not one-to-one gross payment movements.
         // Inverse effects retain exact historical line ownership through Accounting correction links.
-        private bool ValidMovement(SupplierItemMovement m, SupplierOpenItem item)
+        internal bool ValidMovement(SupplierItemMovement m, SupplierOpenItem item)
         {
             cancellation.ThrowIfCancellationRequested();
             if (validMovements.TryGetValue(m.Id, out var valid)) return valid;

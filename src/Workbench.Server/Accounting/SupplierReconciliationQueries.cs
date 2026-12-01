@@ -136,7 +136,7 @@ internal static partial class SupplierReconciliationQueries
                 Totals(ordered.Select(amount)), Totals(page.Select(amount)));
         }
 
-        internal List<SupplierControlBalance> Reconcile()
+        internal List<SupplierControlBalance> Reconcile(List<(Guid JournalId, int Ordinal)>? unresolvedLines = null)
         {
             cancellation.ThrowIfCancellationRequested();
             UnknownCount = 0;
@@ -172,7 +172,11 @@ internal static partial class SupplierReconciliationQueries
                 var amount = Units(Family(line.AccountPurpose) is "Payable" or "RefundClearing" ? line.Credit - line.Debit : line.Debit - line.Credit);
                 var covered = Observe(valid).Aggregate(BigInteger.Zero, (n, x) => n + Units(x.Attr.Amount));
                 var unknown = valid.Length != attrs.Length || attrs.Length == 0 || covered != amount;
-                if (unknown) UnknownCount++;
+                if (unknown)
+                {
+                    UnknownCount++;
+                    unresolvedLines?.Add((line.JournalId, line.Ordinal));
+                }
                 var selected = Observe(valid).Where(x => Filter.Matches(items[x.Move!.ItemId])).ToArray();
                 if (!Filter.Scoped || selected.Length > 0 || unknown)
                 {

@@ -16,6 +16,7 @@ internal static partial class SupplierReconciliationQueries
     internal sealed partial class Snapshot(SupplierReportFilters filter, CancellationToken cancellation)
     {
         internal SupplierReportFilters Filter { get; } = filter;
+        internal string? Currency { get; private set; }
         internal int Scale { get; private set; } = 2;
         internal List<SupplierOpenItem> Items { get; private set; } = [];
         internal Dictionary<Guid, SupplierFinancialGroup> Groups { get; private set; } = [];
@@ -168,7 +169,9 @@ internal static partial class SupplierReconciliationQueries
                 """).ToListAsync(ct);
             result.RecognitionCorrections = await db.RecognitionEventCorrections.AsNoTracking()
                 .Where(c => groups.Any(g => g.SourceId == c.CorrectionGroupId)).ToListAsync(ct);
-            result.Scale = await db.JournalPolicyFreezes.Select(p => (int?)p.Scale).SingleOrDefaultAsync(ct) ?? 2;
+            var currency = await db.JournalPolicyFreezes.Select(p => new { p.Currency, p.Scale }).SingleOrDefaultAsync(ct);
+            result.Currency = currency?.Currency;
+            result.Scale = currency?.Scale ?? 2;
             result.Controls = await db.Database.SqlQuery<ControlEvidence>($"""
                 SELECT i.Id ItemId,c.AccountId,c.AccountVersion,c.AccountPurpose
                 FROM Purchasing.SupplierOpenItems i CROSS APPLY Purchasing.SupplierItemControl({f.Tenant},i.Id) c

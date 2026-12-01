@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The White Stag Collection.
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Workbench.Server.Authorization;
 using Workbench.Server.Persistence;
 
 namespace Workbench.Server.Accounting;
@@ -24,6 +25,10 @@ public static class SupplierOpenItemEndpoints
             .ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(422);
         group.MapGet("/supplier-reconciliation", Reconcile).Produces<SupplierReconciliationSummary>()
             .ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(422);
+        group.MapGet("/reconciliation-export", ReconciliationExport.Read)
+            .RequireAuthorization(WorkbenchPermissions.AccountingReportsExport)
+            .Produces<ReconciliationExportReport>()
+            .Produces(401).Produces(403).ProducesProblem(400).ProducesProblem(409).ProducesProblem(422);
     }
 
     private static Task<IResult> Browse(HttpContext http, [AsParameters] SupplierReportParameters parameters,

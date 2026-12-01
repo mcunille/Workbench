@@ -6175,6 +6175,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/beta/accounting/reconciliation-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    postingThrough?: string;
+                    recordedThrough?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReconciliationExportReport"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/beta/accounting/journals": {
         parameters: {
             query?: never;
@@ -7582,6 +7661,140 @@ export interface components {
             components: components["schemas"]["PurchaseRecognitionComponent"][];
             matchIds: string[];
             correctionGroups: components["schemas"]["PurchaseRecognitionCorrectionRelationship"][];
+        };
+        ReconciliationExportAccount: {
+            /** Format: uuid */
+            accountId: string;
+            debitActivity: string;
+            creditActivity: string;
+            debitMinusCredit: string;
+        };
+        ReconciliationExportAttribution: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movementId: string;
+            /** Format: uuid */
+            journalId: string;
+            /** Format: int32 */
+            ordinal: number | string;
+            /** Format: uuid */
+            accountId: string;
+            amount: string;
+        };
+        ReconciliationExportCorrection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            originalJournalId: string;
+            /** Format: uuid */
+            reversalJournalId: string;
+            /** Format: uuid */
+            replacementJournalId: null | string;
+        };
+        ReconciliationExportJournal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            sequence: number | string;
+            /** Format: uuid */
+            sourceEventId: string;
+            sourceKind: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            sourceRevision: string;
+            eventKind: string;
+            currency: string;
+            /** Format: int32 */
+            scale: number | string;
+            /** Format: date */
+            postingDate: string;
+            /** Format: date-time */
+            recordedAtUtc: string;
+            lines: components["schemas"]["ReconciliationExportLine"][];
+        };
+        ReconciliationExportLine: {
+            /** Format: int32 */
+            ordinal: number | string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            accountVersion: string;
+            accountCode: string;
+            accountName: string;
+            accountPurpose: string;
+            debit: string;
+            credit: string;
+        };
+        ReconciliationExportLineReference: {
+            /** Format: uuid */
+            journalId: string;
+            /** Format: int32 */
+            ordinal: number | string;
+        };
+        ReconciliationExportMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            groupId: string;
+            /** Format: int64 */
+            groupSequence: number | string;
+            eventKind: string;
+            /** Format: uuid */
+            sourceEventId: string;
+            /** Format: date */
+            postingDate: string;
+            /** Format: date-time */
+            recordedAtUtc: string;
+            amount: string;
+            hasValidEvidence: boolean;
+        };
+        ReconciliationExportReport: {
+            /** Format: int32 */
+            schemaVersion: number | string;
+            /** Format: date */
+            postingThrough: string;
+            /** Format: date-time */
+            recordedThrough: string;
+            currency: null | string;
+            /** Format: int32 */
+            scale: number | string;
+            totals: components["schemas"]["ReportTotals"];
+            trialBalance: components["schemas"]["ReconciliationExportAccount"][];
+            journals: components["schemas"]["ReconciliationExportJournal"][];
+            corrections: components["schemas"]["ReconciliationExportCorrection"][];
+            supplierControls: components["schemas"]["SupplierControlBalance"][];
+            supplierReconciliationComplete: boolean;
+            /** Format: int32 */
+            unresolvedTenantControlCount: number | string;
+            supplierEvidence: components["schemas"]["ReconciliationExportSupplierEvidence"];
+        };
+        ReconciliationExportSupplierEvidence: {
+            items: components["schemas"]["ReconciliationExportSupplierItem"][];
+            movements: components["schemas"]["ReconciliationExportMovement"][];
+            attributions: components["schemas"]["ReconciliationExportAttribution"][];
+            unresolvedJournalLines: components["schemas"]["ReconciliationExportLineReference"][];
+        };
+        ReconciliationExportSupplierItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            currency: string;
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: uuid */
+            purchaseOrderId: string;
+            /** Format: uuid */
+            billId: null | string;
+            sourceKind: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            sourceRevisionId: string;
+            controlAccountIds: string[];
         };
         RecoveryConsumeRequest: {
             token: string;

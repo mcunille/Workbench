@@ -30,7 +30,9 @@ financial-write UI/routes remain absent. `BookkeepingAvailable` stays false.
 [BK-08](2026-10-19-bk-08-supplier-credits-and-refunds.md) adds internal typed credits, refunds,
 repayments and source corrections. Bill and credit corrections preserve actual cash, while a
 cash-recording error has its own inverse and optional replacement. Authorized read routes expose
-the retained source information. Public PO-07 and BK-09–12 retain their release gates.
+the retained source information. [BK-09 readback](2026-11-30-bk-09-reconciliation-readback.md) adds a
+versioned reconciliation export over one accounting snapshot. Public PO-07 and BK-09–12 retain
+their release gates.
 
 ## Decision and evidence
 

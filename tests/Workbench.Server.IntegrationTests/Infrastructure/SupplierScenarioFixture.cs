@@ -58,7 +58,17 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
             data["bill"] = (await context.Allocation.BillAsync("100")).ToString();
             return data;
         }
-        if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "embedded300" or "racePayment" or "raceEmbedded")
+        if (name == "exportCutoffs")
+        {
+            var payment = await context.CommandAsync("100", "2026-09-10");
+            await context.RecordAsync(payment);
+            var funding = Guid.Parse(payment["paymentId"]!.ToString());
+            var bill = await context.Allocation.BillAsync("150");
+            var before = await context.Bills.ScalarAsync<DateTimeOffset>("SELECT SYSDATETIMEOFFSET() AT TIME ZONE 'UTC'");
+            data["before"] = before.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+            await context.Allocation.ApplyAsync(await context.Allocation.CommandAsync(funding, bill));
+        }
+        else if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "embedded300" or "racePayment" or "raceEmbedded")
         {
             // These tests own correction, inverse or competing-command behavior. Their
             // prerequisite bills/payments remain real production commands, shared once.
@@ -243,6 +253,8 @@ public sealed class SupplierParticipantScenarios(SqlServerFixture server) : Supp
 
 public sealed class SupplierReconciliationScenarios(SqlServerFixture server) : SupplierScenarioFixture(server,
     "mixed", "compensation", "equalLines", "sourcesFalse", "sourcesTrue");
+
+public sealed class ReconciliationExportScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "exportCutoffs");
 
 public sealed class SupplierRecoveryScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "recovery");
 

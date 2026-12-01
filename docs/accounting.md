@@ -2,9 +2,8 @@
 
 Accounting setup records a business's policies, general chart of accounts, mappings, and intended
 transaction coverage. Internal accounting foundations supply read-only journal, trial-balance and
-supplier-control APIs, but no public financial posting action is enabled. Bill and payment entry,
-opening balances, report screens, exports and period closing remain unavailable. Completing setup
-does not activate bookkeeping.
+supplier-control APIs and a reconciliation export. Bill and payment entry, opening balances,
+report screens and period closing remain unavailable. Completing setup does not activate bookkeeping.
 
 ## Access
 
@@ -14,7 +13,7 @@ An administrator can explicitly assign accounting access to themselves.
 
 - **Accounting administrator** can manage setup. The role also supplies permissions for reporting,
   reconciliation, and period closing as those later capabilities become available.
-- **Accounting reader** can read journal APIs and has an export permission reserved for later exports.
+- **Accounting reader** can read accounting reports and download the reconciliation export.
   It cannot open or change accounting setup.
 
 Neither accounting role grants user administration or supplier-payment authority. Existing tenant-user
@@ -101,14 +100,26 @@ posting-date and UTC recorded-time cutoffs; pagination preserves those cutoffs. 
 match for an event to appear. Trial-balance totals cover the entire filtered ledger, not just the page.
 An empty ledger has zero activity; it does not prove that a business has no opening balances.
 
-Each response is internally consistent. Recorded timestamps are not commit timestamps, so entries
-that were in flight can become visible between pages. These APIs are not frozen exports or reconciled
-financial statements. No report screen or financial write route is delivered with this foundation.
+Each browse response is internally consistent. Recorded timestamps are not commit timestamps, so
+entries that were in flight can become visible between pages. No report screen or financial write
+route is delivered with this foundation.
 An internal correction appends an exact reversal and optional replacement with one database-owned
 recorded time for all new components. A recorded-time cutoff therefore includes either the whole
 committed correction or none of it. Original entries and their timestamps remain unchanged; posting
 date and recorded-time filters still apply independently. Current journal detail can show later
 correction relationships even when an earlier report cutoff excludes the correction.
+
+### Reconciliation export
+
+`GET /api/beta/accounting/reconciliation-export` downloads one versioned JSON report for the
+authorized tenant. It requires both accounting report read and export authority. The optional
+`postingThrough` and `recordedThrough` filters are inclusive. The download includes exact trial
+balance totals, journal lines and source IDs, and supplier movements and attributions for all four
+controls. Journal IDs and line ordinals link the sections. Use recorded time and sequence to
+reproduce as-recorded ordering. Unresolved lines and invalid movement evidence remain visible.
+See the [BK-09 contract](specs/2026-11-30-bk-09-reconciliation-readback.md) for cutoff and export details.
+
+### Period controls
 
 Period closure and correction writes are internal primitives exercised only with synthetic sources
 in disposable test databases. The closure evidence v1 envelope requires schema version 1, a bounded

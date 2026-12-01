@@ -270,7 +270,11 @@ builder.Services.AddAuthorization(options =>
     options.DefaultPolicy = new AuthorizationPolicyBuilder(SessionCookieHandler.Scheme).RequireAuthenticatedUser().Build();
     options.AddPolicy(ServiceAdminCookieHandler.Policy, policy =>
         policy.AddAuthenticationSchemes(ServiceAdminCookieHandler.Scheme).RequireAuthenticatedUser());
-    foreach (var permission in new[] { "AccountingConfigurationRead", "AccountingConfigurationManage", "AccountingReportsRead" })
+    foreach (var permission in new[]
+    {
+        WorkbenchPermissions.AccountingConfigurationRead, WorkbenchPermissions.AccountingConfigurationManage,
+        WorkbenchPermissions.AccountingReportsRead, WorkbenchPermissions.AccountingReportsExport
+    })
         options.AddPolicy(permission, policy => policy.AddAuthenticationSchemes(SessionCookieHandler.Scheme).RequireAuthenticatedUser().RequireClaim(SessionCookieHandler.PermissionClaimType, permission));
     options.AddPolicy(
         WorkbenchPermissions.TenantUsersManage,
