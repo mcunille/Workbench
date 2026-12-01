@@ -23,12 +23,9 @@ public sealed class DraftOrderRequestMiddleware(RequestDelegate next)
     {
         if (!((context.Request.Path.StartsWithSegments("/api/beta/purchase-order-drafts") || context.Request.Path.StartsWithSegments("/api/beta/purchase-orders")) || context.Request.Path.StartsWithSegments("/api/beta/suppliers")) ||
             context.Request.Method is not ("POST" or "PUT" or "DELETE")) { await next(context); return; }
-        // Document uploads have their own bounded multipart admission before antiforgery.
         if (context.GetEndpoint()?.Metadata.GetMetadata<Workbench.Server.Inventory.DocumentUploadMetadata>() is not null)
         { await next(context); return; }
         if (context.Request.ContentLength > MaximumBodyBytes) { await TooLarge(context); return; }
-        // Bound chunked requests as well as Content-Length. Keep private bodies in memory only;
-        // bind from the bounded buffer so framework JSON binding cannot read an unbounded stream.
         var original = context.Request.Body;
         await using var bounded = new MemoryStream();
         var buffer = new byte[16 * 1024];
@@ -40,7 +37,6 @@ public sealed class DraftOrderRequestMiddleware(RequestDelegate next)
             if (bounded.Length > MaximumBodyBytes) { await TooLarge(context); return; }
         }
         bounded.Position = 0;
-        // Reject duplicate fields before JSON binding can discard conflicting financial inputs.
         if ((context.Request.Path.StartsWithSegments("/api/beta/purchase-order-drafts") || context.Request.Path.StartsWithSegments("/api/beta/purchase-orders")))
         {
             try

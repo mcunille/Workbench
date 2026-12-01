@@ -120,7 +120,6 @@ internal static partial class JournalReportQueries
             var evidenceRevision = recognition?.SourceRevision ?? source.SourceRevision;
             if (recognition is not null)
             {
-                // Bill-backed recognition shares the bill's evidence; standalone sides own evidence by event ID.
                 var billBacked = await database.FinancialEvidenceSets.AsNoTracking().AnyAsync(
                     set => set.OwnerKind == "SupplierBill" && set.OwnerId == recognition.SourceId &&
                         set.OwnerRevisionId == recognition.SourceRevision, ct);

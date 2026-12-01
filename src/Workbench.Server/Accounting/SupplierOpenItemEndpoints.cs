@@ -36,7 +36,6 @@ public static class SupplierOpenItemEndpoints
         WorkbenchDbContext db, IDataProtectionProvider protection, CancellationToken ct) => SupplierReconciliationQueries.Reconcile(http, db, protection, ct);
 }
 
-// Declare the shared query contract for OpenAPI; strict validation remains centralized.
 public sealed class SupplierReportParameters
 {
     [FromQuery(Name = "supplierId")] public string? SupplierId { get; set; }

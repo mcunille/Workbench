@@ -27,10 +27,7 @@ public sealed class PurchaseOrderDocumentService(WorkbenchDbContext database, IB
     });
     public async Task<PurchaseOrderDocumentsResponse> ListAsync(Guid orderId, CancellationToken cancellationToken)
     {
-        // Keep documents and their parent version in one stable SQL state.
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        // Append writes attachment then evidence state; retention reads those rows in reverse.
-        // Coordinate before taking read locks to prevent their concrete lock inversion.
         await FinancialEvidenceQueries.CoordinateReadAsync(database, cancellationToken);
         var order = await RequireContextAsync(orderId, cancellationToken);
         var documents = await database.PurchaseOrderDocuments.AsNoTracking().Where(row => row.OrderId == orderId && row.RemovedAtUtc == null)
@@ -69,8 +66,6 @@ public sealed class PurchaseOrderDocumentService(WorkbenchDbContext database, IB
         var acquired = false;
         try
         {
-            // Serialize exact tenant request UUIDs across replicas without holding purchase order locks
-            // during provider I/O. Durable SQL evidence survives a disconnected session.
             await using (var command = new SqlCommand("DECLARE @result int; EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Session',@LockTimeout=0; SELECT @result;", connection))
             {
                 command.Parameters.AddWithValue("@resource", resource);
@@ -150,8 +145,6 @@ public sealed class PurchaseOrderDocumentService(WorkbenchDbContext database, IB
             await using var source = await Attachments().DownloadAsync(document.AttachmentId, cancellationToken);
             using var bytes = new MemoryStream();
             await BlobTransfer.CopyAsync(source, bytes, 10 * 1024 * 1024, cancellationToken);
-            // AttachmentService verifies the complete revision. Also bind to the immutable document
-            // evidence, so a pointer change cannot silently serve different paperwork.
             var content = bytes.ToArray();
             if (content.LongLength != document.Length || Convert.ToHexString(SHA256.HashData(content)) != document.Sha256)
                 throw new InvalidDataException("The stored document failed integrity verification.");
@@ -169,8 +162,6 @@ public sealed class PurchaseOrderDocumentService(WorkbenchDbContext database, IB
         database.PurchaseOrderDocumentOperations.AsNoTracking().SingleAsync(row => row.RequestId == requestId, cancellationToken);
     private async Task<DocumentInputException> ConflictAsync(PurchaseOrderDocumentOperation operation, CancellationToken cancellationToken)
     {
-        // Explain current removal eligibility after the existing context/command authorization.
-        // Do not infer or rewrite the historical cause of this durable conflict.
         if (operation.Kind == 2 && await database.PurchaseOrderDocuments.AnyAsync(document =>
             document.Id == operation.DocumentId && document.OrderId == operation.OrderId && document.RemovedAtUtc == null &&
             database.FinancialEvidenceLinks.Any(link => link.DocumentId == document.Id), cancellationToken))
