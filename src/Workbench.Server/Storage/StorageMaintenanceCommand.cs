@@ -11,8 +11,6 @@ namespace Workbench.Server.Storage;
 public sealed record BlobManifest(int Version, string SchemaVersion, Guid BackupId, Guid InstallationId, string Database,
     DateTimeOffset CreatedAtUtc, IReadOnlyList<BlobManifestEntry> Entries);
 
-// Operator-only offline tooling. No web endpoint or ordinary tenant permission
-// exposes this authority. Stop every replica and worker before invoking it.
 public static class StorageMaintenanceCommand
 {
     public static async Task RunAsync(string action, string connectionString, string database,
@@ -147,12 +145,9 @@ public static class StorageMaintenanceCommand
         return OperationalConfiguration.CreateStore(targetConfiguration)!;
     }
 
-    // Known releases retain manifest compatibility from this fixed support boundary onward.
-    // Membership rejects unknown markers even when their timestamps fall inside the supported range.
     private static bool IsSupportedSchema(string schema) =>
         (string.CompareOrdinal(schema, "20260907194500_AddItemDetailEditing") >= 0
             && CurrentSchema.Migrations.Contains(schema, StringComparer.Ordinal))
-        // These retired development markers remain valid for backups despite leaving the release inventory.
         || schema is
             "20260918050000_ProjectRetainedPurchaseOrderLines"
             or "20260918040000_HardenPurchaseOrderCommitmentValidation"

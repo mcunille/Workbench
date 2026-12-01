@@ -5,8 +5,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Workbench.Server.Storage;
 
-// Open each ancestor without following links. Windows handles deny rename/delete;
-// Linux child operations are relative to the pinned directory descriptor.
 internal sealed class ConfinedDirectory : IDisposable
 {
     private readonly List<SafeFileHandle> _directories = [];
@@ -110,11 +108,10 @@ internal sealed class ConfinedDirectory : IDisposable
         {
             return;
         }
-        // Flushing file bytes does not persist a renamed or removed directory entry.
         while (Fsync(Descriptor) != 0)
         {
             var error = Marshal.GetLastPInvokeError();
-            if (error != 4) // EINTR: no durability acknowledgement until the retry succeeds.
+            if (error != 4)
             {
                 ThrowIo(error);
             }
@@ -149,7 +146,7 @@ internal sealed class ConfinedDirectory : IDisposable
 
     private static SafeFileHandle OpenLinux(int directory, string name, int flags)
     {
-        var descriptor = OpenAt(directory, name, flags, 0x180); // 0600
+        var descriptor = OpenAt(directory, name, flags, 0x180);
         if (descriptor < 0)
         {
             ThrowIo(Marshal.GetLastPInvokeError());

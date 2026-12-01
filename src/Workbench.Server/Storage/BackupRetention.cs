@@ -26,7 +26,6 @@ public static class BackupRetention
                 !Guid.TryParseExact(item.Name.Substring(prefix.Length, 32), "N", out var runId) || runId == Guid.Empty)
                 throw new InvalidDataException("Unexpected backup object identity or age.");
 
-        // Validate every catalog before deleting anything. Valid catalogs only own their run's objects.
         var retained = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in items.Where(item => item.Name.EndsWith("/catalog.json", StringComparison.Ordinal)))
         {
@@ -48,8 +47,6 @@ public static class BackupRetention
         var removed = 0;
         foreach (var run in items.GroupBy(item => item.Name[..(prefix.Length + 33)]))
         {
-            // Include catalog creation/modification age, not just the original source upload age.
-            // New or still-running captures, including partially written runs, cannot expire.
             if (retained.Contains(run.Key) || run.Any(item => item.CreatedAtUtc > now.AddDays(-45) || item.ModifiedAtUtc > now.AddDays(-45))) continue;
             foreach (var item in run.OrderBy(item => item.Name.EndsWith("/catalog.json", StringComparison.Ordinal)))
             {

@@ -29,12 +29,9 @@ public static class RecoveryBinding
                     !System.Text.RegularExpressions.Regex.IsMatch(uri.Host, @"^[a-z0-9]{3,24}\.blob\.core\.windows\.net$") ||
                     !System.Text.RegularExpressions.Regex.IsMatch(uri.AbsolutePath, @"^/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]/?$"))
                     throw new InvalidOperationException("Invalid container binding.");
-                // Require another container even when installation namespaces differ.
                 return "Azure:" + uri.AbsoluteUri.TrimEnd('/');
             case "FileSystem":
                 var root = Path.GetFullPath(configuration["Storage:Root"] ?? throw new InvalidOperationException("Original root is required."));
-                // Existing filesystem stores reject symbolic links through ConfinedDirectory.
-                // The original root may be unavailable after a disaster, so no source IO is required here.
                 root = Path.TrimEndingDirectorySeparator(root).Replace('\\', '/');
                 return "FileSystem:" + (OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root);
             default:

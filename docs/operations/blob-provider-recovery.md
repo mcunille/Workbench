@@ -68,6 +68,9 @@ in one backup catalog entry; timestamps alone do not pair independently captured
 verifies and exports the same identity list without copying when an operator-managed snapshot exists.
 Output files must be new; copying is create-only and may resume after interruption. Incomplete backups
 must not enter the successful-backup catalog. Resume service only after all checks pass.
+On retry, an existing published destination still has to verify and complete publication so the
+provider can confirm durability after a failed directory sync. Existing staged bytes may be
+published and must pass the same destination verification.
 
 Restore SQL using the database runbook and run mandatory `restore sanitize`, which cancels identity
 outbox messages, invalidates sessions/keys, and resets outstanding deletion leases. Restore the snapshot
@@ -82,6 +85,9 @@ dotnet Workbench.Database.dll storage verify --connection-file <maintenance-conn
 ```
 
 Verification compares the full manifest with SQL and streams every referenced blob through SHA-256.
+Manifest compatibility starts at `AddItemDetailEditing` for known release migrations.
+The explicit allowlist also accepts retained development markers. A timestamp inside the
+supported range alone is insufficient to establish compatibility.
 Only success of this strict verification clears blob recovery pending through this command. Missing bytes, changed metadata, a wrong installation/database,
 or incompatible schema keep recovery blocked. Rebuild protected keys, check tenant isolation and login,
 and inspect readiness before the human-operated cutover. Restore drills use disposable SQL databases;

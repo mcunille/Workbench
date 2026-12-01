@@ -7,7 +7,6 @@ using Azure.Storage.Blobs.Models;
 
 namespace Workbench.Server.Storage;
 
-// Deliberately separate from IBlobStore: online capture requires version identities and never deletes.
 public sealed class AzureBackupSource(BlobContainerClient container, Guid installationId) : IBackupVersionSource
 {
     public int IgnoredObjects { get; private set; }
@@ -25,7 +24,6 @@ public sealed class AzureBackupSource(BlobContainerClient container, Guid instal
                 IgnoredObjects++;
                 continue;
             }
-            // A missing version ID is protection drift, never permission to copy the mutable current blob.
             yield return new BackupVersion(blob.Name, blob.VersionId ?? "", blob.Properties.ETag?.ToString() ?? "",
                 blob.Properties.ContentLength ?? -1, tenant, revision);
         }

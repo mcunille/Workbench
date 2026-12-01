@@ -15,8 +15,6 @@ public sealed partial class AttachmentService(WorkbenchDbContext database, IBlob
     public const string ManagePermission = "attachments.manage";
     public const string ReadPermission = "attachments.read";
 
-    // Internal server-generated content only. Untrusted ingestion requires a workflow
-    // content policy and malware decision before this boundary can be exposed over HTTP.
     public async Task<AttachmentRevisionInfo> UploadAsync(Guid attachmentId, Guid operationId, Guid? expectedRevision,
         Stream content, CancellationToken cancellationToken)
     {
@@ -97,8 +95,6 @@ public sealed partial class AttachmentService(WorkbenchDbContext database, IBlob
         }
         catch
         {
-            // Preserve provider bytes for reconciliation. Never erase an object after
-            // an ambiguous SQL commit; the database may already reference it.
             database.ChangeTracker.Clear();
             throw;
         }
