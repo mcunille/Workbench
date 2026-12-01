@@ -2,10 +2,9 @@
 
 ## Workflow and authority
 
-- Do not add contrived/speculative scenarios, limits, guards, paths, tests, or criteria without evidence (stated requirement, real report, real logs/incidents, or reproducible real failure).
-- Design, implementation, review: apply the [five-step algorithm](docs/development-workflow.md#first-principles-the-five-step-algorithm) in order. Changing safeguards requires the applicable approval.
-- Before implementation, complete the applicable superpowers [design and planning handoffs](docs/development-workflow.md#design-and-planning). Bounded changes require short design approval; approval covers the presented artifact, not later unseen artifacts.
-- After verified implementation, commit scoped changes, push the branch, and open or update a ready-for-review PR against its base branch. This preselects superpowers:finishing-a-development-branch's PR option; skip the integration-menu question. Create a draft only when requested.
+- Ground scenarios, limits, guards, paths, tests, criteria, and workflow gates in evidence such as a stated requirement, a domain invariant, a documented technical constraint, or an observed or reproducible failure.
+- Apply the [five-step algorithm](docs/development-workflow.md#first-principles-the-five-step-algorithm) during design, implementation, and review. Proceed with requested in-scope work that preserves existing contracts and safeguards. Follow the [approval policy](docs/development-workflow.md#design-and-planning) for changes to architecture, durable contracts, or safeguards.
+- After verified implementation, commit scoped changes, push the branch, and open or update a ready-for-review PR against its base branch. Create a draft only when requested. Keep the branch and worktree for feedback.
 - Preserve skills' separate approval gates for review publication and other collaboration writes. Delivery approval does not authorize those writes. Merge and production operations require explicit user authorization.
 - Keep incidental cleanup small, directly related, and low-risk. Surface broader refactors and design tradeoffs separately with evidence and affected locations; obtain the required approval before filing issues. Preserve unrelated working-tree changes, and inspect logs and diffs before concluding work in another checkout is safe to discard.
 - Preserve other checkouts' resources. Keep credential values out of chat, logs, command arguments, test output, diffs, generated artifacts, and Git history.

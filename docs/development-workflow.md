@@ -32,31 +32,32 @@ Use the reasoning in the existing design and review artifacts; do not add a sepa
 for each step. When new evidence challenges an earlier requirement, revisit that step before
 continuing downstream. Follow the [design principles](DESIGN-PRINCIPLES.md) when defending domain
 invariants, including financial history, tenant isolation, authorization, and data ownership.
-Challenging a requirement does not itself authorize removing an existing safeguard, verification
-gate, or approval boundary. Propose such changes explicitly and obtain the applicable approval;
-keep unrelated deletion outside the approved scope.
+Follow the approval policy below when proposing changes to safeguards, including verification
+gates and approval boundaries.
 
 ## Design and planning
 
-Use superpowers:brainstorming to classify design work and complete the selected path's reviews.
-A bounded change needs the short in-chat design approval. Architectural work needs the written
-spec review and the subsequent implementation-plan handoff; approval of an earlier stage does
-not approve an unseen artifact. Once a particular artifact is approved, preserve that approval.
+Proceed on requested work within the agreed scope when it preserves existing contracts and
+safeguards. Use the affected checks and the applicable delivery gates. For changes to architecture,
+durable contracts, or safeguards, present the decision, affected boundaries, implementation
+approach, and verification together for approval. Ask again when new evidence materially changes
+the approved scope or decision. Follow the existing authorization rules for collaboration writes,
+merges, and production operations.
 
-Keep durable specs in `docs/specs/`, including those produced by superpowers:brainstorming and
-changes requiring a spec under CONTRIBUTING.md.
-Update living architecture and product documentation when implementation makes the design current.
-Keep plans in the ignored `docs/superpowers/plans/` directory and use the selected execution skill's
-ignored workspace for ledgers, task briefs, and review packages. Plans and execution scratch are
-not committed. When an implementation plan is required, use superpowers:writing-plans for its task
-structure, self-review, and user handoff, including plan review and execution-method selection
-before implementation.
+For work that needs a design or plan, use superpowers:brainstorming and superpowers:writing-plans
+as applicable. This repository policy governs when approval is required, including when a skill
+calls for a separate approval of bounded work or of a plan already approved with its design.
+Review the design first when an unresolved decision would materially change the plan. Keep durable
+specs in `docs/specs/` and plans in the ignored `docs/superpowers/plans/` directory. Use the selected
+execution skill's ignored workspace for ledgers, task briefs, and review packages. Update living
+architecture and product documentation when implementation makes the design current.
 
 ## Execution and verification
 
-Use superpowers:executing-plans or superpowers:subagent-driven-development according to the
-approved handoff. Use superpowers:systematic-debugging for failures, including its escalation
-conditions, and superpowers:verification-before-completion for completion claims.
+When executing a plan, use superpowers:executing-plans or superpowers:subagent-driven-development
+according to the selected execution method. Use superpowers:systematic-debugging for failures,
+including its escalation conditions, and superpowers:verification-before-completion for completion
+claims.
 
 Reuse an existing isolated workspace rather than creating a nested worktree. For local preview
 lifecycle and browser verification, follow [setup](setup.md).
@@ -96,7 +97,7 @@ reviewed. Review later source revisions before updating; do not synchronize from
 automatically. Refresh or restart Codex if needed and confirm the three skills appear at user scope.
 Missing skills must be reported before a workflow that requires them; do not silently substitute
 another workflow or restore vendored copies. Installing these skills does not grant collaboration
-write permissions or replace Workbench's required Superpowers handoffs.
+write permissions or replace Workbench's approval policy.
 
 The library owns its generic skill regression tests. Run the review-boundary suite from the
 installed `review-pr` directory with `pwsh -NoProfile -File tests/ReviewBoundary.Tests.ps1`.
@@ -117,11 +118,11 @@ Use [test-audit](../.agents/skills/test-audit/SKILL.md) when authoring or review
 or for requested test audits. Its authoring gate supplements TDD and the
 [test-ownership guidance](../tests/README.md); audit discovery remains read-only until
 implementation is authorized. Read its campaign reference only for subsystem-wide audits.
-Use `start-refactor` for bounded behavior-preserving refactors after the applicable superpowers
-design handoff. Its characterization, mutation, and coverage requirements supplement the process.
+Use `start-refactor` for bounded behavior-preserving refactors. Its characterization, mutation,
+and coverage requirements supplement the process.
 Use `handle-pr-feedback` for the author's feedback round: inspect and validate feedback first,
-then complete applicable superpowers design/planning handoffs before editing. Its invocation
-authorizes in-scope delivery, while its exact-preview gate governs collaboration writes.
+then apply the approval policy above before editing. Its invocation authorizes in-scope delivery,
+while its exact-preview gate governs collaboration writes.
 Use `impeccable` for UI design and implementation within the selected superpowers design process.
 Use `doc-audit` for requested documentation audits and cleanup. Read
 [documentation audit policy](documentation-audits.md) for Workbench's scope defaults, ledger
@@ -167,13 +168,6 @@ provenance before execution; moving only the launcher is insufficient. Hook appr
 enforcement belong outside the mutable repository as well. Removing the committed registrations
 closes the current automatic execution path, but cannot prevent an untrusted branch from
 introducing new hooks or changing repository guidance. Review those changes before trusting them.
-
-## Delivery
-
-Follow root [delivery and authorization requirements](../AGENTS.md#workflow-and-authority).
-Keep the branch and worktree for feedback. For visual PR evidence, follow
-[verification evidence](../CONTRIBUTING.md#verification-evidence); for schema changes, complete
-[migration authoring and validation](operations/database-migrations.md#authoring-and-validating-a-migration).
 
 ## Guidance maintenance
 
