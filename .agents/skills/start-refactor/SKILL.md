@@ -59,8 +59,7 @@ error paths, and boundary cases. Include authorization, persistence, concurrency
 ordering when the target participates in them. Map each inventory item to existing or missing tests.
 
 Add missing characterization tests for supported behavior through existing surfaces before
-restructuring. Ground each case in a stated requirement or evidence of real behavior. Use the root
-Gherkin-comment requirements. Tests assert what the code currently does and should pass against
+restructuring. Ground each case in a stated requirement or evidence of real behavior. Tests assert what the code currently does and should pass against
 unrefactored production code; do not invent a failing new requirement or change production to make
 a characterization test pass. Investigate a failure as a mistaken expectation or a latent bug.
 

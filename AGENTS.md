@@ -4,8 +4,8 @@
 
 - Ground scenarios, limits, guards, paths, tests, criteria, and workflow gates in evidence such as a stated requirement, a domain invariant, a documented technical constraint, or an observed or reproducible failure.
 - Apply the [five-step algorithm](docs/development-workflow.md#first-principles-the-five-step-algorithm) during design, implementation, and review. Proceed with requested in-scope work that preserves existing contracts and safeguards. Follow the [approval policy](docs/development-workflow.md#design-and-planning) for changes to architecture, durable contracts, or safeguards.
-- After verified implementation, commit scoped changes, push the branch, and open or update a ready-for-review PR against its base branch. Create a draft only when requested. Keep the branch and worktree for feedback.
-- Preserve skills' separate approval gates for review publication and other collaboration writes. Delivery approval does not authorize those writes. Merge and production operations require explicit user authorization.
+- Authorized implementation includes committing verified changes, pushing the branch, and opening or updating its ready-for-review PR and description against the base branch. Create a draft only when requested. Keep the branch and worktree for feedback.
+- Obtain separate authorization to publish reviews, post comments, file issues, resolve review threads, merge, or operate production. Preserve applicable skill approval gates for those actions.
 - Keep incidental cleanup small, directly related, and low-risk. Surface broader refactors and design tradeoffs separately with evidence and affected locations; obtain the required approval before filing issues. Preserve unrelated working-tree changes, and inspect logs and diffs before concluding work in another checkout is safe to discard.
 - Preserve other checkouts' resources. Keep credential values out of chat, logs, command arguments, test output, diffs, generated artifacts, and Git history.
 

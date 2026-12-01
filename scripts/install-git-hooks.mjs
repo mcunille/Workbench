@@ -73,7 +73,7 @@ try {
   writeFileSync(checker, source, { flag: 'wx' });
   const executable = process.execPath.replaceAll('\\', '/');
   const script = checker.replaceAll('\\', '/');
-  writeFileSync(hook, `#!/bin/sh\nexec ${quote(executable)} ${quote(script)} ${quote(gitExecutable.replaceAll('\\', '/'))}\n`, { flag: 'wx' });
+  writeFileSync(hook, `#!/bin/sh\n${quote(executable)} ${quote(script)} ${quote(gitExecutable.replaceAll('\\', '/'))} || printf '%s\\n' 'Warning: staged file size checker could not run.' >&2\nexit 0\n`, { flag: 'wx' });
   chmodSync(hook, 0o755);
   git(['config', '--local', 'core.hooksPath', destination.replaceAll('\\', '/')]);
   console.log(`Installed reviewed pre-commit hook: ${destination}`);

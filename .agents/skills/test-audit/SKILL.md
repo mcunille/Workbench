@@ -42,7 +42,7 @@ real database may already own the contract. Browser coverage must likewise add a
 browser-specific failure or necessary integration proof, rather than replay the
 same lower-layer matrix. Keep the smallest cases needed for that distinct risk.
 
-Keep repository TDD, characterization, Gherkin comments, and focused mutation
+Keep repository TDD, characterization, and focused mutation
 requirements. Use `start-refactor` for applicable behavior-preserving refactors;
 use `review-pr` only for user-requested PR review with its publication gate.
 

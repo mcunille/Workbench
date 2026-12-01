@@ -1,7 +1,7 @@
 # Workbench client refactoring
 
 Read [client guidance](../../../../src/Workbench.Client/AGENTS.md). Tests are colocated under
-`src/Workbench.Client/src`; use descriptive names and Gherkin comments. Characterize pure logic
+`src/Workbench.Client/src`; use descriptive names. Characterize pure logic
 directly and wired user behavior through components. Mock a feature API boundary when one exists;
 transport behavior needs separate API-client tests. Do not mock the module being measured.
 
