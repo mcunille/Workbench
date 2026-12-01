@@ -161,8 +161,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Browser install failed.' }
 ```
 
 When changing preview isolation, repeat browser acceptance with two ready disposable previews and
-an evidence directory outside Git. The check uses one browser profile, writes synthetic records and
-photos, and stops and resumes the first preview.
+an evidence directory outside Git. Browsers share cookies across localhost ports, so run both
+previews in one browser profile to catch collisions. In Development, the environment ID scopes the
+session and antiforgery cookie names and the data-protection application name. The check writes
+synthetic records and photos, stops and resumes the first preview, and verifies independent sign-out.
 
 ```powershell
 node tests/Workbench.BuildTests/DevPreview.Browser.mjs <first-checkout> <second-checkout> <evidence-directory>

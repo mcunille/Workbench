@@ -340,10 +340,10 @@ custom TLS; two-replica sessions/rates; migration concurrency/cancellation; work
 dependency outages/readiness; exporter redaction; rollout and rollback; paired restore; alerts; and cost.
 The original general design target is at least 30 genuine idle-to-ready samples, reporting p50/p95/max and first authenticated request
 latency, image size, SQL state and concurrent load. Local startup is not an Azure cold-start sample.
-Review the design if cold p95 exceeds 15 seconds, warm errors exceed 1%, SQL CPU exceeds 70%, queue age
-exceeds five minutes, 30-day projected cost exceeds equivalent App Service by 20%, or meeting latency
-targets requires keeping a web replica running for most operating hours. No automatic topology
-change is authorized by a threshold breach.
+Review the design if p95 cold first-request latency exceeds 15 seconds, warm errors exceed 1%, SQL
+CPU exceeds 70%, queue age exceeds five minutes, 30-day projected cost exceeds equivalent App
+Service by 20%, or meeting latency targets requires keeping a web replica running for most operating
+hours. No automatic topology change is authorized by a threshold breach.
 
 For this installation the operator accepted the one measured 27.943-second cold start, retained min/max
 0/1 to avoid an always-on replica, and declined more samples and measured cost comparison. Record

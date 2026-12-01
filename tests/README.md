@@ -254,9 +254,10 @@ serialization were deliberately dropped from the default gate. The grouped payme
 tests retain every invalid input and its rejection and no-partial-evidence assertions, while
 isolating state-dependent cases.
 
-On one Windows host, the final full gate at `ed39bdc` passed in 30m17s, with two server
-partitions and no server or browser case over 30 seconds. The 36m28s historical run used the same
-partition count and encountered a browser startup failure. Separate case pruning and run-to-run
+The final full gate passed in 30m17s on one Windows host under
+verification run ID `ed39bdc33b4f4612af6542941328ca7d`. It used two server partitions, with no
+server or browser case over 30 seconds. The 36m28s historical run used the same partition count
+and encountered a browser startup failure. Separate case pruning and run-to-run
 variation also contributed to the difference. The targeted SQL probes detected changes to both
 cap boundaries, reversal counting, and the payment notes rejection. Playwright's runtime-budget
 regression checks that extending a timeout fails the gate even when the test body passes.
