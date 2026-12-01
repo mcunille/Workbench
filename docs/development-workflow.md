@@ -1,9 +1,8 @@
 # Development workflow
 
-Use the installed superpowers skills for design, planning, execution, debugging, and internal
-review. Read the applicable skill rather than reproducing its process here. This guide owns
-Workbench's workflow adaptations; root [AGENTS.md](../AGENTS.md) defines shared scope, authorization,
-and delivery requirements. [CONTRIBUTING.md](../CONTRIBUTING.md) owns application verification gates.
+Root [AGENTS.md](../AGENTS.md) defines scope, authorization, and delivery requirements.
+[CONTRIBUTING.md](../CONTRIBUTING.md) owns application verification gates.
+Use this workflow when an older spec refers to a previous design or implementation handoff.
 
 ## First principles: the five-step algorithm
 
@@ -44,20 +43,14 @@ approach, and verification together for approval. Ask again when new evidence ma
 the approved scope or decision. Follow the existing authorization rules for collaboration writes,
 merges, and production operations.
 
-For work that needs a design or plan, use superpowers:brainstorming and superpowers:writing-plans
-as applicable. This repository policy governs when approval is required, including when a skill
-calls for a separate approval of bounded work or of a plan already approved with its design.
 Review the design first when an unresolved decision would materially change the plan. Keep durable
-specs in `docs/specs/` and plans in the ignored `docs/superpowers/plans/` directory. Use the selected
-execution skill's ignored workspace for ledgers, task briefs, and review packages. Update living
-architecture and product documentation when implementation makes the design current.
+specs in `docs/specs/` and temporary plans and review notes under the ignored `artifacts/` directory.
+Update living architecture and product documentation when implementation makes the design current.
 
 ## Execution and verification
 
-When executing a plan, use superpowers:executing-plans or superpowers:subagent-driven-development
-according to the selected execution method. Use superpowers:systematic-debugging for failures,
-including its escalation conditions, and superpowers:verification-before-completion for completion
-claims.
+When a check fails, investigate the cause before changing the implementation. Verify the fix from
+current source and disclose any checks that remain blocked.
 
 Reuse an existing isolated workspace rather than creating a nested worktree. For local preview
 lifecycle and browser verification, follow [setup](setup.md).
@@ -66,13 +59,8 @@ Follow [test method](../tests/README.md#test-method) and stack-specific test bou
 tests may mock the feature API boundary as described in the client guidance; real SQL tests establish
 persistence, concurrency, and tenant-isolation behavior.
 
-For superpowers dispatches, follow the selected skill's model-selection rules and Codex tool
-adaptation. Resolve role tiers against the current tool's available models and supported reasoning
-efforts, specifying both explicitly. Do not pin changing model names in repository guidance.
-Explicit user model choices and runtime constraints still apply. The repository PR Review Council
-retains its own specialist assignments. Coordinate shared Git-index operations; the primary agent
-owns integration and publication. Serialize edits and tests that share files, databases, or build
-outputs.
+When working in parallel, coordinate shared Git-index operations and serialize edits and tests
+that share files, databases, or build outputs. The primary agent owns integration and publication.
 
 ## Skill installation and ownership
 
@@ -110,9 +98,8 @@ rather than embedding repository-specific contracts.
 
 ## Internal review and skills
 
-Follow the selected superpowers execution skill's review and fix loop. Review the complete task
-or branch range, not just the last commit, and verify the integrated result against current source.
-Use the skill's fallback when required review tooling is unavailable and disclose missing coverage.
+Review the complete task or branch diff and fix confirmed issues. Verify the integrated result
+against current source and disclose any review or verification limits.
 
 Use [test-audit](../.agents/skills/test-audit/SKILL.md) when authoring or reviewing tests,
 or for requested test audits. Its authoring gate supplements TDD and the
@@ -123,7 +110,7 @@ and coverage requirements supplement the process.
 Use `handle-pr-feedback` for the author's feedback round: inspect and validate feedback first,
 then apply the approval policy above before editing. Its invocation authorizes in-scope delivery,
 while its exact-preview gate governs collaboration writes.
-Use `impeccable` for UI design and implementation within the selected superpowers design process.
+Use `impeccable` for UI design and implementation.
 Use `doc-audit` for requested documentation audits and cleanup. Read
 [documentation audit policy](documentation-audits.md) for Workbench's scope defaults, ledger
 bookkeeping authorization, and user-scope skill installation.

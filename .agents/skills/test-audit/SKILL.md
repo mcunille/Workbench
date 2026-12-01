@@ -187,8 +187,8 @@ outputs. Follow [CONTRIBUTING.md](../../../CONTRIBUTING.md) for authoritative ga
 5. Inspect `git diff --numstat`; report production/tooling separately from tests
    and test support. If claiming a performance improvement, measure comparable
    before/after cohorts as described in the test-ownership guide.
-6. Complete internal review through the selected superpowers workflow; review
-   the entire change. State verification blockers without claiming completion.
+6. Follow the [internal review guidance](../../../docs/development-workflow.md#internal-review-and-skills)
+   for the entire change. State verification blockers without claiming completion.
 
 ## Landing and continuation
 
