@@ -36,7 +36,6 @@ public sealed class GemReferenceCurationLimitsMiddleware(RequestDelegate next)
         }
         var limits = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
         if (limits is { IsReadOnly: false }) limits.MaxRequestBodySize = MaximumRequestBytes;
-        // Bound chunked bodies too, without spilling draft content into a temporary file.
         context.Request.EnableBuffering(MaximumRequestBytes + 1, MaximumRequestBytes);
         try { await context.Request.Body.CopyToAsync(Stream.Null, context.RequestAborted); }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)

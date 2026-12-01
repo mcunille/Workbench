@@ -60,7 +60,6 @@ public sealed class GemReferencePublicationService
         catch (SqlException exception) when (exception.Number is not 50041 and not 50042)
         {
             await transaction.RollbackAsync(CancellationToken.None);
-            // A failed transaction has no completed receipt. Failure evidence is a separate best-effort transaction.
             await TryAuditFailureAsync(accountId, sessionId, request, selection);
             throw;
         }
@@ -156,6 +155,6 @@ public sealed class GemReferencePublicationService
             command.Parameters.AddWithValue("@AuditOnly", true);
             await command.ExecuteNonQueryAsync(deadline.Token);
         }
-        catch (Exception error) when (error is SqlException or OperationCanceledException) { /* Original failure remains authoritative. */ }
+        catch (Exception error) when (error is SqlException or OperationCanceledException) {  }
     }
 }

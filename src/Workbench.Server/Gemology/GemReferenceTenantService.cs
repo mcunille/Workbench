@@ -52,7 +52,6 @@ public sealed class GemReferenceTenantService(WorkbenchDbContext database)
         try
         {
             await GemReferenceEffectiveReadService.LockAsync(connection, sqlTransaction, tenantId, "Exclusive", ct);
-            // Recheck membership under the same transaction, including the SQL tenant proof, before returning current data.
             await using (var authority = new SqlCommand("""
                 SELECT COUNT(*) FROM [Identity].Users u WITH(HOLDLOCK)
                 JOIN Tenancy.Tenants t WITH(HOLDLOCK) ON t.Id=u.TenantId
@@ -123,7 +122,6 @@ public sealed class GemReferenceTenantService(WorkbenchDbContext database)
             }
             candidate = GemReferenceEffectiveReadService.FlagDuplicates(snapshot.Where(entry => entry.Id != id || entry.Origin != origin).Append(candidate))
                 .Single(entry => entry.Id == id && entry.Origin == origin);
-            // Archive is available to remove an addition collision. Every other save must leave a reconciled final candidate.
             if (!(operation == Operation.Archive && archived) && candidate.NeedsReview)
             {
                 var duplicate = candidate.ReviewReasons.ContainsKey("identity");
