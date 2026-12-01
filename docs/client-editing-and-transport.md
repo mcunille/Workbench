@@ -1,7 +1,5 @@
 # Keep client editing, recovery, and transport boundaries explicit
 
-Status: Accepted, documenting existing behavior.
-
 ## Editing and recovery
 
 Recovery text comes from explicitly supplied business fields. Credentials, request metadata
@@ -31,10 +29,10 @@ Use fetch for the binary export response while retaining generated contract type
 The OpenAPI binary format is represented as a string in generated upload types, so the item
 upload serializer sends the actual Blob.
 
-Implementation owners are [recovery text](../../src/Workbench.Client/src/RecoveryText.tsx),
-[gem editing](../../src/Workbench.Client/src/features/gemReference/GemTenantEditor.tsx),
-[acquisition editing](../../src/Workbench.Client/src/features/inventory/AcquisitionEditor.tsx),
-[purchase history](../../src/Workbench.Client/src/features/purchasing/OrderedPurchase.tsx),
-[purchase comparison](../../src/Workbench.Client/src/features/purchasing/PurchaseChanges.tsx),
-[purchase documents](../../src/Workbench.Client/src/features/purchasing/PurchaseDocuments.tsx),
-and [client transport](../../src/Workbench.Client/src/api).
+Implementation owners are [recovery text](../src/Workbench.Client/src/RecoveryText.tsx),
+[gem editing](../src/Workbench.Client/src/features/gemReference/GemTenantEditor.tsx),
+[acquisition editing](../src/Workbench.Client/src/features/inventory/AcquisitionEditor.tsx),
+[purchase history](../src/Workbench.Client/src/features/purchasing/OrderedPurchase.tsx),
+[purchase comparison](../src/Workbench.Client/src/features/purchasing/PurchaseChanges.tsx),
+[purchase documents](../src/Workbench.Client/src/features/purchasing/PurchaseDocuments.tsx),
+and [client transport](../src/Workbench.Client/src/api).

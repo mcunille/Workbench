@@ -1,7 +1,5 @@
 # Preserve editor ownership across browser and session transitions
 
-Status: Accepted, documenting existing behavior.
-
 Browser history entries and mounted editor views have separate identities. Same-path history
 entries can have different collection origins. Publish their entry metadata without remounting
 the view or clearing its unsaved-change guard. Tag native fragment entries so guarded
@@ -29,10 +27,10 @@ Keep the appearance control mounted while the account disclosure is hidden so it
 stays active. Keep the disclosure mounted when focus enters a confirmation dialog so the dialog
 can return focus to its invoking account action.
 
-Implementation owners are [navigation](../../src/Workbench.Client/src/useNavigation.ts),
-[the shell](../../src/Workbench.Client/src/App.tsx),
-[tenant authentication](../../src/Workbench.Client/src/features/auth/AuthContext.tsx),
-[service-admin requests](../../src/Workbench.Client/src/api/serviceAdmin.ts),
-[gem editing](../../src/Workbench.Client/src/features/serviceAdmin/GemEditor.tsx),
-[publication review](../../src/Workbench.Client/src/features/serviceAdmin/GemReview.tsx), and
-[client startup](../../src/Workbench.Client/src/main.tsx).
+Implementation owners are [navigation](../src/Workbench.Client/src/useNavigation.ts),
+[the shell](../src/Workbench.Client/src/App.tsx),
+[tenant authentication](../src/Workbench.Client/src/features/auth/AuthContext.tsx),
+[service-admin requests](../src/Workbench.Client/src/api/serviceAdmin.ts),
+[gem editing](../src/Workbench.Client/src/features/serviceAdmin/GemEditor.tsx),
+[publication review](../src/Workbench.Client/src/features/serviceAdmin/GemReview.tsx), and
+[client startup](../src/Workbench.Client/src/main.tsx).

@@ -61,7 +61,7 @@ for (const file of sourceFiles('src')) {
       remaining.splice(index, 1);
     } else {
       const { line, character } = location;
-      console.error(`${file}:${line + 1}:${character + 1} New comment. Remove it or record the decision in an ADR.`);
+      console.error(`${file}:${line + 1}:${character + 1} New comment. Remove it or record the decision under docs/.`);
       process.exitCode = 1;
     }
   }
