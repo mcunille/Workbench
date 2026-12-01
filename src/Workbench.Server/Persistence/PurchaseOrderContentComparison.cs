@@ -3,9 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class PurchaseOrderContentComparison
 {
-    // Called only after full content validation. Compare decoded members at each level:
-    // object property order/escaping is incidental, while array positions and scalar values matter.
-    // This deliberately does not change the exact-input fingerprint used by request receipts.
     internal const string Create = """
         CREATE PROCEDURE Purchasing.ComparePurchaseOrderContent
           @Left nvarchar(max),@Right nvarchar(max),@Equal bit OUTPUT

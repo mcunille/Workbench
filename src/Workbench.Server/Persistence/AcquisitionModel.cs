@@ -8,7 +8,6 @@ namespace Workbench.Server.Persistence;
 
 public partial class WorkbenchDbContext
 {
-    // Explicit null branches keep SQL CHECK's UNKNOWN result from accepting incomplete dates.
     internal const string DateConstraint = "([Year] IS NULL AND [Month] IS NULL AND [Day] IS NULL) OR ([Year] IS NOT NULL AND [Year] BETWEEN 1 AND 9999 AND (([Month] IS NULL AND [Day] IS NULL) OR ([Month] IS NOT NULL AND [Month] BETWEEN 1 AND 12 AND ([Day] IS NULL OR ([Day] BETWEEN 1 AND 31 AND TRY_CONVERT(date, CONCAT(RIGHT('0000'+CONVERT(varchar(4),[Year]),4), RIGHT('00'+CONVERT(varchar(2),[Month]),2), RIGHT('00'+CONVERT(varchar(2),[Day]),2)),112) IS NOT NULL)))))";
     internal const string MethodConstraint = "[Method] COLLATE Latin1_General_100_BIN2 IN ('Purchase','Gift','Inheritance','Trade','Other','Unknown') AND DATALENGTH([Method]) = DATALENGTH(RTRIM([Method]))";
 

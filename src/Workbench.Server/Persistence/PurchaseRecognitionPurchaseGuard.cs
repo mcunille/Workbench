@@ -7,8 +7,6 @@ internal static class PurchaseRecognitionPurchaseGuard
 {
     internal static void Up(MigrationBuilder migrationBuilder)
     {
-        // The merged beta integration dropped V2/V3/V4 writers. Patch the installed current
-        // commands in this forward migration, preserving their signatures, replay and state guards.
         foreach (var name in new[] { "SavePurchaseOrder", "SaveDraftOrder", "DeleteDraftOrder" })
             migrationBuilder.Sql($"""
                 DECLARE @Command nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'Purchasing.{name}'));

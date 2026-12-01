@@ -23,7 +23,6 @@ public sealed class DatabaseReadinessCheck(
             {
                 CommandType = CommandType.StoredProcedure,
             };
-            // An older schema must not certify compatibility with this application revision.
             command.Parameters.Add("@ExpectedMigration", SqlDbType.NVarChar, 150).Value =
                 CurrentSchema.MigrationId;
             DatabaseSecurityState? state;
@@ -77,14 +76,12 @@ public sealed class DatabaseReadinessCheck(
             };
             var providerRetryReady = Convert.ToBoolean(await providerRetry.ExecuteScalarAsync(cancellationToken));
 
-            // Require this application's invitation contract, even when an older schema reports itself compatible.
             await using var invitation = new SqlCommand("""
                 SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'[Identity].[ClaimInvitationIdentity]', N'P') IS NOT NULL
                     AND HAS_PERMS_BY_NAME(N'[Identity].[ClaimInvitationIdentity]', N'OBJECT', N'EXECUTE') = 1
                     THEN 1 ELSE 0 END);
                 """, connection);
             var invitationReady = Convert.ToBoolean(await invitation.ExecuteScalarAsync(cancellationToken));
-            // Verify this application's inventory contract independently of an older schema's self-report.
             await using var inventory = new SqlCommand("""
                 SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'[Inventory].[Items]', N'U') IS NOT NULL
                     AND HAS_PERMS_BY_NAME(N'[Inventory].[Items]', N'OBJECT', N'SELECT') = 1
