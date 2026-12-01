@@ -28,14 +28,15 @@ invalid effective entries retain their identities and choices, remain searchable
 field-level review reasons. Effective Unicode identity collisions flag each visible entry;
 archive can remove an addition collision, and other writes must leave a valid final candidate.
 
-Tenant reads acquire the publication lock then the tenant lock and materialize one catalog-sized
-effective snapshot. Browse sends scalar candidates to SQL for native collation matching and
-uniqueidentifier pagination, returning at most 50 rows. Snapshot materialization, duplicate
+Tenant reads and writes use the same current-source projection under the publication lock and
+then the tenant lock. Browse sends catalog-sized scalar candidates without source citations to SQL
+for literal collation matching and name/uniqueidentifier ordering. The response returns at most
+50 rows. Snapshot materialization, duplicate
 derivation and scalar JSON size grow with the catalog; no load benchmark or performance gain is
 claimed. Detail citation arrays preserve ordinal field and .NET Guid ID ordering independently
 of SQL browse ordering. Tenant writes acquire exclusive locks in the same order, recheck active
-membership and SQL tenant proof, then compare both components of `effectiveVersion`, including
-absence, before the narrow command commits. Validation and conflicts preserve all stored choices.
+membership and SQL tenant proof, and only then return current data or compare both components of
+`effectiveVersion`, including absence. Validation and conflicts preserve all stored choices.
 
 Identity is qualified by `(id, origin)`: `tenant` additions and `workbench` references can share
 a GUID after later publication. Detail accepts explicit origin; its default selects the tenant
@@ -64,7 +65,8 @@ transaction-owned application lock and recheck authority after acquiring it. Pub
 validates final identities/redirects and selected versions, updates every selected entry and
 claim atomically, removes only selected successful drafts, and commits its request receipt and
 success audit together. Rejections preserve drafts and record a durable failure outcome/audit.
-Infrastructure rollback leaves no completed receipt and attempts a separate failure audit.
+Infrastructure rollback leaves no completed receipt. The service attempts a separate best-effort
+failure audit and preserves the original publication error if that audit also fails.
 
 The internal publication command trusts C# to derive Unicode-normalized identity and alias
 keys. SQL binds raw content and alias names/positions/count to the saved draft and checks
@@ -98,7 +100,8 @@ Request identity is global and tied to its original actor. Exact retries compare
 selection of draft IDs and versions (selection order is insignificant), then return the stored
 outcome before loading drafts. Changed retries conflict. Receipt reads are restricted to their
 actor; shared drafts and publication audit are visible to authorized service admins. Writes
-require dedicated admin antiforgery and a bounded 1 MiB JSON body. No rollback/history UI,
+require dedicated admin antiforgery and a bounded 1 MiB JSON body. The body limit covers streamed
+requests and keeps buffered draft content in memory. No rollback/history UI,
 second approver, new database credential, or tenant-data bypass is introduced.
 
 Durable outcomes are deserialized into the current response contract. Future contract changes

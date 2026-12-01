@@ -16,7 +16,6 @@ public sealed class FileSystemBlobStore(string root, string alias = "filesystem"
             throw new IOException("Storage object already exists.");
         }
         var pending = $"{id.TenantId:N}-{id.RevisionId:N}.c";
-        // Exclusive creation occurs outside cleanup: a competing writer owns its own file.
         var destination = directory.Open(pending, create: true);
         try
         {
@@ -46,7 +45,6 @@ public sealed class FileSystemBlobStore(string root, string alias = "filesystem"
         }
         else
         {
-            // A prior rename may have succeeded while its directory sync failed.
             directory.Synchronize();
         }
         return Task.CompletedTask;

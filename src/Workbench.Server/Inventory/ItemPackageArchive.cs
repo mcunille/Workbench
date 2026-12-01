@@ -107,8 +107,6 @@ public static class ItemPackageArchive
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (item.Photo is not { } photo) continue;
-                // Only immutable, tenant-owned revision metadata captured by the export transaction
-                // reaches here. Current-photo lookup would race with replacement and removal.
                 await using var source = BlobIntegrity.Open(await store.OpenReadAsync(
                     new BlobObjectId(tenantId, photo.RevisionId), cancellationToken), new(photo.Length, photo.Sha256));
                 await using var destination = archive.CreateEntry(PhotoPath(item.Record.Id), CompressionLevel.NoCompression).Open();
@@ -130,7 +128,6 @@ public static class ItemPackageArchive
                 await destination.WriteAsync(bytes, cancellationToken);
             }
         }
-        // Includes final central-directory overhead, not just entry content.
         cancellationToken.ThrowIfCancellationRequested();
         return output.ToArray();
     }
@@ -170,7 +167,7 @@ public static class ItemPackageArchive
             }
             writer.WriteEndObject();
             writer.WriteEndObject();
-            writer.Flush(); // Bound the serializer's staging allocation to one durable item.
+            writer.Flush();
         }
         writer.WriteEndArray();
         writer.WriteStartArray("acquisitions");

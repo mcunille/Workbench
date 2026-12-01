@@ -30,7 +30,9 @@ variables (`__` replaces `:`) or mounted configuration/secret files. Do not put 
 
 The filesystem root must belong exclusively to the installation. Protect it and its ancestors from
 untrusted writers. Windows roots must be local drive paths; UNC roots are refused. Reparse points and
-symlinks in the path are refused. Linux uses descriptor-relative operations and no-follow opens.
+symlinks in the path are refused. Each ancestor is opened without following links. Windows
+directory handles prevent rename or deletion while held. On Linux, child operations use the
+pinned directory descriptor and newly created object files use mode `0600`.
 Multiple filesystem replicas require `Storage:SharedVolume=true` and
 `Storage:AtomicSharedVolume=true`; these assert an operator-tested shared mount with the required atomic
 rename and locking semantics. They do not make independent disks shared. Keep mount paths identical
@@ -50,12 +52,23 @@ Uploads are bounded to 25 MiB and two minutes. The SHA-256 and length describe e
 Filesystem uploads write `.c`, flush, rename to staged `.a`, then publish create-only `.b`. On Linux,
 each rename and physical deletion synchronizes the pinned directory before acknowledging completion;
 sync failures propagate, and publication/deletion retries synchronize even when the rename/unlink
-already happened. The filesystem must support directory `fsync` and atomic no-replace rename.
+already happened. Flushing file bytes alone leaves the directory change unconfirmed. Directory
+`fsync` retries on `EINTR` before acknowledging durability. Cleanup covers files created by the
+current attempt, so a failed exclusive open cannot remove a competing writer's pending file.
+The filesystem must support directory `fsync` and atomic no-replace rename.
 Use a native Linux named volume for Linux containers; Windows host bind mounts do not support
-the required `renameat2(RENAME_NOREPLACE)` operation. Azure commits
-an exclusive block list before publication; uncommitted blocks expire under Azure's lifecycle. Streaming
-downloads verify identity at EOF: callers must observe successful completion before accepting a file.
+the required `renameat2(RENAME_NOREPLACE)` operation. Azure uses distinct fixed-length block IDs
+per attempt and a conditional block-list commit to create the staged object. Uncommitted blocks
+stay invisible and expire under Azure's lifecycle. A failed attempt cannot delete another
+attempt's staged object. Azure streaming download establishes existence before returning a stream.
+Streaming downloads verify identity at EOF, and callers must observe successful completion
+before accepting a file.
 No filename supplied by a client enters a physical path. Replacements retain earlier immutable bytes.
+
+The generic attachment upload service is internal and accepts server-generated content.
+Any HTTP workflow that ingests untrusted bytes needs a workflow-specific content and malware
+policy before using that service. If a SQL commit is ambiguous, preserve provider bytes for
+reconciliation because SQL may already reference them.
 
 Logical deletion hides the attachment immediately and schedules physical removal after seven days.
 A hold prevents deletion. The worker rechecks retention under a SQL lock, deletes idempotently, and
@@ -196,6 +209,9 @@ migration and restore requirements still apply. Repeated failures should be inve
 protected reconciliation/recovery procedure above, not by dropping photos from the export.
 
 Packages use bounded process memory; no export jobs or temporary disk artifacts are persisted.
+The ZIP buffer enforces its capacity through entry writes and archive disposal, including the
+central directory. Its growth policy avoids allocating beyond the cap. The manifest writer
+flushes per item to bound serializer staging.
 At most two CSV/ZIP preparations run per application instance. Each ZIP can retain up to 128 MiB
 of archive data, a final response copy, up to 32 MiB CSV and 16 MiB manifest, plus bounded projection,
 serializer and transfer buffers. Budget memory for concurrent preparation and in-flight response

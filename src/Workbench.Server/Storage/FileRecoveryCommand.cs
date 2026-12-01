@@ -51,7 +51,6 @@ public static class FileRecoveryCommand
         var originalAlias = RecoveryBinding.Validate(configuration, inventory);
         if (action == "recovery-plan")
         {
-            // Validate the isolated binding before any materialization can write provider bytes.
             if (inventory.Rows.Any(row => row.ProviderAlias == target.Alias) || inventory.Rows.Any(row => row.State == 0))
                 throw new InvalidOperationException("Use a distinct recovery store and resolve pending SQL operations first.");
             if (arguments.TryGetValue("--catalog-directory", out var directory))
@@ -158,7 +157,6 @@ public static class FileRecoveryCommand
                 try { await target.StageAsync(id, bytes, Math.Max(1, candidate.Length), cancellationToken); }
                 catch (IOException)
                 {
-                    // Existing retry data is never overwritten; it must verify after publication.
                 }
                 await target.PublishAsync(id, cancellationToken);
                 await BlobMaintenance.VerifyAsync(target, new(row.TenantId, row.RevisionId, target.Alias, candidate.Length, candidate.Sha256), cancellationToken);

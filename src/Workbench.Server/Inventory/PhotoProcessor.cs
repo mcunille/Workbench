@@ -60,7 +60,6 @@ public sealed class PhotoProcessor
             using var image = new MagickImage();
             var warning = false;
             image.Warning += (_, _) => warning = true;
-            // Native progress callbacks are cooperative, not a hard execution deadline.
             image.Progress += (_, args) => args.Cancel = timer.Elapsed > TimeSpan.FromSeconds(10);
             image.Read(content, new MagickReadSettings { Format = format });
             if (warning)
@@ -115,7 +114,6 @@ public sealed class PhotoProcessor
         }
         if (bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
         {
-            // APNG's animation control chunk must precede its image data.
             for (var offset = 8; offset + 12 <= bytes.Length;)
             {
                 var length = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes[offset..]);
@@ -144,7 +142,6 @@ public sealed class PhotoProcessor
 
     private static void RejectMultipleJpegPictures(ReadOnlySpan<byte> bytes)
     {
-        // APP2 MPF metadata can follow the frame header. Inspect every segment up to scan data.
         for (var offset = 2; offset + 4 <= bytes.Length;)
         {
             if (bytes[offset++] != 255) break;

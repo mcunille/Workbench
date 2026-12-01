@@ -25,8 +25,6 @@ public sealed class AcquisitionDocumentService(WorkbenchDbContext database, IBlo
     });
     public async Task<AcquisitionDocumentsResponse> ListAsync(Guid itemId, Guid acquisitionId, CancellationToken cancellationToken)
     {
-        // Read item then acquisition, matching command lock order. The response's versions and
-        // current documents describe one stable SQL state, including shared acquisition changes.
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var item = await database.Items.AsNoTracking().SingleOrDefaultAsync(row => row.Id == itemId, cancellationToken)
             ?? throw new DocumentInputException(404, "Acquisition not found.");
@@ -64,8 +62,6 @@ public sealed class AcquisitionDocumentService(WorkbenchDbContext database, IBlo
         var acquired = false;
         try
         {
-            // Serialize exact tenant request UUIDs across replicas without holding item locks
-            // during provider I/O. Durable SQL evidence survives a disconnected session.
             await using (var command = new SqlCommand("DECLARE @result int; EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Session',@LockTimeout=0; SELECT @result;", connection))
             {
                 command.Parameters.AddWithValue("@resource", resource);
@@ -142,8 +138,6 @@ public sealed class AcquisitionDocumentService(WorkbenchDbContext database, IBlo
         await using var source = await Attachments().DownloadAsync(document.AttachmentId, cancellationToken);
         using var bytes = new MemoryStream();
         await BlobTransfer.CopyAsync(source, bytes, 10 * 1024 * 1024, cancellationToken);
-        // AttachmentService verifies the complete revision. Also bind to the immutable document
-        // evidence, so a pointer change cannot silently serve different paperwork.
         var content = bytes.ToArray();
         if (content.LongLength != document.Length || Convert.ToHexString(SHA256.HashData(content)) != document.Sha256)
             throw new IOException("The stored document failed integrity verification.");

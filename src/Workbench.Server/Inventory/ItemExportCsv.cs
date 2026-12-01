@@ -49,7 +49,6 @@ public static class ItemExportCsv
 
         void WriteRow(string[] fields)
         {
-            // Each row is bounded by the durable item field lengths. Never assemble the whole CSV as text.
             var line = string.Join(',', fields.Select(field => "\"" + field.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"")) + "\r\n";
             var bytes = Encoding.UTF8.GetBytes(line);
             if (output.Length + bytes.Length > MaximumBytes)

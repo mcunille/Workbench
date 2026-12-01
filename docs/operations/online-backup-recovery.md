@@ -134,8 +134,10 @@ the collector cannot verify Bitwarden or export secrets. Keep those dependencies
 A valid run checks retained unexpired catalog objects, reads the SQL manifest, inventories exact published source versions,
 copies them create-only, reads back hashes and publishes a protected catalog. Each version copy is
 bounded to 25 MiB, matching the application's current maximum. Larger future content requires an
-explicit collector update. Staged/unrecognized objects are counted separately. Enumeration is a
-coverage interval, not a snapshot of SQL. An upload occurring later is eligible for the next run.
+explicit collector update. Capture uses a separate source adapter that addresses immutable versions
+and has no delete operation. A missing Azure version ID signals protection drift. A retry verifies
+an existing archive copy against the same source bytes. Staged/unrecognized objects are counted
+separately. Enumeration covers an interval. An upload occurring later is eligible for the next run.
 Each manifest tenant/revision must have an archived version whose verified digest and length exactly
 match SQL. This includes financially protected removed or purged identities; logically disposed
 identities are excluded by SQL. A required identity absent from enumeration or lacking matching bytes
@@ -207,6 +209,8 @@ evidence for its 26-hour window; inspect later successful executions before clos
 5. Run the plan command. It materializes matching backup versions by SQL tenant/revision identity,
    source binding, length and digest, then writes a new report. Omit `--catalog-directory` only if the
    recovered bytes have already been materialized and verified through another manual procedure.
+   The command verifies target isolation before writing provider bytes. A materialization retry
+   preserves existing bytes and verifies the published copy.
 
 ```powershell
 dotnet Workbench.Database.dll storage recovery-plan `
@@ -223,7 +227,8 @@ pending blob gate continues through the existing empty-manifest verification pat
 6. Review `Missing` and `Orphans` in the report. It binds the installation, server/database, restore
    generation, target alias and complete SQL revision inventory. Missing/corrupt files retain their
    SQL records. Every SQL revision identity protects its object from orphan deletion, including
-   retained/deletion-grace history. Unknown files never create database records.
+   retained, deletion-grace and purged history. Unknown files never create database records.
+   The inventory concurrency token hashes the exact UTF-16LE bytes of the SQL `nvarchar` inventory.
 7. Explicitly accept the report digest printed by planning. This applies manual cleanup **only to the
    recovered store**, persists the unavailable-file dispositions, relocates available SQL revisions
    to that target and completes its storage gate. It does not start services or cut over traffic.

@@ -6,9 +6,6 @@ using UglyToad.PdfPig.Core;
 
 namespace Workbench.Server.Inventory;
 
-// PdfPig normalizes duplicate dictionary keys even in strict mode. Inspect the original
-// syntax at its resolved object locations before trusting that normalized object graph.
-// Compressed object/xref streams are deliberately unsupported by this preflight.
 internal sealed class PdfSyntaxPreflight(byte[] bytes)
 {
     private int position;
@@ -97,7 +94,6 @@ internal sealed class PdfSyntaxPreflight(byte[] bytes)
         if (word.Length > 32 || word.Any(character => character is not (>= '0' and <= '9' or '+' or '-' or '.'))
             || !double.TryParse(word, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number)) Fail();
-        // An indirect reference is one value, whereas adjacent numbers in an array are separate values.
         var afterNumber = position;
         if (long.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out _))
         {
@@ -147,7 +143,6 @@ internal sealed class PdfSyntaxPreflight(byte[] bytes)
             if (value == '\\')
             {
                 if (position >= bytes.Length) Fail();
-                // Escaped parentheses do not change nesting. Remaining octal digits are ordinary string bytes.
                 position++;
             }
             else if (value == '(')

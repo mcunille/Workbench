@@ -8,8 +8,6 @@ namespace Workbench.Server.Storage;
 
 public sealed partial class AttachmentService
 {
-    // Only the item workflow may compose these operations. The caller owns the SQL transaction
-    // and has resolved inventory authority; these methods retain the attachment permission check.
     internal AttachmentRevision PreparePhoto(Guid attachmentId)
     {
         Authorize(ManagePermission);
@@ -45,8 +43,6 @@ public sealed partial class AttachmentService
         }
         catch (IOException)
         {
-            // A previous attempt can already have staged/published this exact immutable revision.
-            // Publication plus full digest verification must succeed before it can be referenced.
         }
         await store.PublishAsync(id, cancellationToken);
         await using var verified = BlobIntegrity.Open(await store.OpenReadAsync(id, cancellationToken), expected);

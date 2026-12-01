@@ -34,7 +34,6 @@ public static class FileRecovery
             catch (FileNotFoundException) { missing.Add(new(row.TenantId, row.RevisionId, "Missing")); }
             catch (InvalidDataException) { missing.Add(new(row.TenantId, row.RevisionId, "Corrupt")); }
         }
-        // Every SQL row protects its identity from orphan deletion, including grace/purged history.
         var known = inventory.Rows.Select(row => new BlobObjectId(row.TenantId, row.RevisionId)).ToHashSet();
         var orphans = new HashSet<BlobObjectId>();
         await foreach (var id in target.ListAsync(cancellationToken))
@@ -46,6 +45,5 @@ public static class FileRecovery
 
     internal static bool RequiresContent(RecoveryRevision row) => !row.Disposed && (row.State == 1 || row.FinanciallyProtected);
 
-    // SQL HASHBYTES receives nvarchar: its exact UTF-16 bytes are the report concurrency token.
     public static string Fingerprint(string inventoryJson) => Convert.ToHexString(SHA256.HashData(Encoding.Unicode.GetBytes(inventoryJson)));
 }
