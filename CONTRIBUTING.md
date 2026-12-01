@@ -82,61 +82,17 @@ Existing navigation/menu captures continue to use `WORKBENCH_MENU_EVIDENCE_DIREC
 
 ## Focused local iteration
 
-### Staged file size hook
+### File size guidance
 
-After reviewing `scripts/install-git-hooks.mjs` and `scripts/check-staged-file-size.mjs`, install
-the advisory pre-commit hook manually:
+Use 20,000 bytes as a review guideline for authored files. When a file exceeds it, consider
+splitting by responsibility where that improves navigation. Keep cohesive code and documentation
+together when splitting would make it harder to understand. Exclude binary assets, dependency
+lockfiles, and generated files from this guideline.
 
-```powershell
-node scripts/install-git-hooks.mjs
-```
-
-The installer copies a fixed checker and hook outside the checkout into
-`~/.local/share/workbench/git-hooks/reviewed-*` and sets repository-local `core.hooksPath`.
-This applies to all linked worktrees of the repository. Installation refuses worktree-specific
-`core.hooksPath` settings, including empty overrides: inspect each reported worktree with
-`git -C <worktree> config --worktree --get core.hooksPath` and review/migrate its existing hooks
-before retrying. The installer preserves those settings rather than silently replacing them.
-Node and Git must remain available outside Git working trees; the hook records both absolute
-executable paths. Git is selected from absolute PATH entries outside checkouts, without searching
-the checkout's current directory. Manual checker runs must pass that trusted absolute Git path
-as the first argument. It never executes checkout code
-or automatically loads updated policy. Installation refuses existing hook configurations or
-non-sample files in Git's default hooks directory so other hooks are preserved. Custom destinations
-are also rejected inside unrelated Git working trees, including paths reached through symlinks.
-
-The hook warns when an added, copied, modified, renamed, or type-changed regular staged file
-exceeds 20,000 bytes. The checker reads Git's staged blobs. It covers source, tests, scripts,
-and documentation, including existing oversized files when staged. Warnings and checker
-failures allow the commit to proceed.
-
-Exemptions are dependency lockfiles (npm, NuGet, Yarn, pnpm, Bun, Cargo, Poetry, uv, Bundler,
-Composer), the specific generated client API declarations and OpenAPI schema, EF migration
-designers/model snapshots under the server migrations directory, and common binary asset
-extensions. Hand-authored migrations, SVGs, ordinary JSON, and files merely named `generated.ts`
-elsewhere still count. Exemptions live in the reviewed checker, not branch-controlled attributes
-or an automatic generated-header detector.
-
-Use the warning to consider progressive disclosure. Keep a small entry point, extract cohesive
-code or tests, and link longer documents by topic when that makes them easier to navigate.
-The hook reports the path and byte count.
-
-An installed blocking snapshot keeps its original behavior until reinstalled. To update it,
-review the new source first, record the current hooks path with
-`git config --local --get core.hooksPath`, unset that local setting with
-`git config --local --unset core.hooksPath`, and rerun the installer. If installation fails,
-restore the recorded path with `git config --local core.hooksPath <recorded-path>`.
-Existing external snapshots remain available for rollback. To remove this installation,
-unset its local `core.hooksPath` after confirming it still points at the installed snapshot.
-
-Run the hook's real-index and installation contracts with:
-
-```powershell
-node --test --test-timeout=30000 tests/Workbench.BuildTests/StagedFileSize.test.mjs
-```
-
-The aggregate required CI gate includes both Windows and Linux design-tooling contracts, so
-a hook-test failure, cancellation, or skip cannot leave that aggregate green.
+If you previously installed the Workbench file-size hook, inspect the repository setting with
+`git config --local --get core.hooksPath`. After confirming it points to that retired hook, run
+`git config --local --unset core.hooksPath`. Linked worktrees share this setting. Preserve paths
+that belong to other hooks.
 
 ### Application tests
 
@@ -176,12 +132,9 @@ These checks do not create Azure resources. The container smoke gate exercises t
 production Compose topology using disposable SQL and local test TLS; public DNS/certificates,
 real SMTP delivery, and hosted recovery still require their documented operational drills.
 
-1. Read the [product vision](docs/VISION.md) and [design principles](docs/DESIGN-PRINCIPLES.md).
-2. Open or join a discussion about a substantial change before investing in an implementation.
-3. Write a spec for a change that introduces meaningful product behavior, changes a durable
-   contract, or establishes an architectural direction.
-
-Small corrections and documentation improvements do not require a spec.
+Use the [design and approval policy](docs/development-workflow.md#design-and-planning) for new
+product behavior and changes to architecture, durable contracts, or safeguards. Read the relevant
+[product vision](docs/VISION.md) and [design principles](docs/DESIGN-PRINCIPLES.md) for those decisions.
 
 API changes follow [the API evolution principle](docs/DESIGN-PRINCIPLES.md#13-evolve-apis-deliberately).
 All APIs are beta until the first release establishes v1. Prefer compatible changes when they

@@ -36,16 +36,17 @@ gates and approval boundaries.
 
 ## Design and planning
 
-Proceed on requested work within the agreed scope when it preserves existing contracts and
-safeguards. Use the affected checks and the applicable delivery gates. For changes to architecture,
-durable contracts, or safeguards, present the decision, affected boundaries, implementation
-approach, and verification together for approval. Ask again when new evidence materially changes
-the approved scope or decision. Follow the existing authorization rules for collaboration writes,
-merges, and production operations.
+Proceed on requested work within scope when it preserves established architecture, durable contracts,
+and safeguards. If the change establishes or revises one of those boundaries, name the decision
+or guarantee that would change. Present the affected boundaries, approach, and verification together
+for approval. Return for approval only if new evidence materially changes the approved scope or
+decision. Follow the existing authorization rules for collaboration writes, merges, and production
+operations.
 
-Review the design first when an unresolved decision would materially change the plan. Keep durable
-specs in `docs/specs/` and temporary plans and review notes under the ignored `artifacts/` directory.
-Update living architecture and product documentation when implementation makes the design current.
+Use a durable spec in `docs/specs/` to record meaningful new product behavior or a durable contract
+or architecture decision. Use that same spec for the design discussion and any required approval.
+Keep temporary plans and review notes under the ignored `artifacts/` directory. Update living
+architecture and product documentation when implementation makes the design current.
 
 ## Execution and verification
 
@@ -105,8 +106,8 @@ Use [test-audit](../.agents/skills/test-audit/SKILL.md) when authoring or review
 or for requested test audits. Its authoring gate supplements TDD and the
 [test-ownership guidance](../tests/README.md); audit discovery remains read-only until
 implementation is authorized. Read its campaign reference only for subsystem-wide audits.
-Use `start-refactor` for bounded behavior-preserving refactors. Its characterization, mutation,
-and coverage requirements supplement the process.
+Use `start-refactor` for bounded behavior-preserving refactors. Its characterization and mutation
+guidance supplements the test method.
 Use `handle-pr-feedback` for the author's feedback round: inspect and validate feedback first,
 then apply the approval policy above before editing. Its invocation authorizes in-scope delivery,
 while its exact-preview gate governs collaboration writes.

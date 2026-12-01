@@ -38,9 +38,9 @@ configuration if test projects are added later; update the runner explicitly at 
 pwsh -NoProfile -File .agents/skills/start-refactor/scripts/coverage-gate.ps1 -Stack api -Target SessionService.cs
 ```
 
-Check the printed file list and exit code. A failing suite or missing report cannot pass. Do not
-combine reports from different source revisions. Keep mutation edits out of coverage artifacts
-used as final evidence. Record unavailable Docker or collector execution as a limitation.
+Check the printed file list and exit code. The command requires a successful suite and a report
+that measures every requested file. Reuse an existing report only after verifying its source and
+test freshness. Keep mutation edits out of final coverage evidence and record any tooling limits.
 
 After helper changes, run its independent fixture/runner tests:
 

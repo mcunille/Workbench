@@ -38,7 +38,7 @@ function global:Receive-Job {
 try {
     $global:verifyFixtureRoot = $root
     $paths = @('scripts/verify.ps1', 'scripts/verification-stages.ps1', 'scripts/verification-artifacts.ps1',
-        'docs/operations/database-migrations.md', 'docs/operations/database-backup-restore.md', 'README.md', 'docs/ARCHITECTURE.md')
+        'docs/operations/database-backup-restore.md', 'README.md', 'docs/ARCHITECTURE.md')
     foreach ($path in $paths) {
         $destination = Join-Path $root $path
         New-Item -ItemType Directory -Path (Split-Path $destination) -Force | Out-Null
