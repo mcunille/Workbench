@@ -220,6 +220,11 @@ Permission probes exercise actual restricted principals; see the
 
 Generate application migrations with explicit `--context WorkbenchDbContext`, for example
 `dotnet ef migrations add <Name> --project src/Workbench.Server --context WorkbenchDbContext`.
+The shipped designers through `AddSupplierCreditsAndRefunds` reuse frozen target-model definitions
+in `Persistence/Migrations/HistoricalModels`. Future migrations use their own scaffolded designer
+and update the current model snapshot. Leave the shared historical definitions frozen when the model
+changes.
+
 The web host also has a tenant-free `DataProtectionKeyDbContext` for the existing key table; it
 does not own application migrations. Service-admin command storage remains SQL-owned, so the
 application designer and snapshot do not map its accounts or sessions into tenant EF authority.
