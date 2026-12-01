@@ -11,7 +11,8 @@ activates bookkeeping. [Accounting setup](accounting.md) describes the user work
 Accounting administrator and Accounting reader are fixed roles with explicit permission claims;
 existing `TenantUsersManage` authority assigns them through a restricted command. Neither role is
 granted automatically. Role/claim tables deny direct runtime mutation, and accounting permissions
-are resolved only from roles. Assignment and user-state changes serialize to preserve access checks.
+are resolved only from roles. Role assignment and user-state transitions acquire the same
+tenant Accounting lock before reading users and roles, preserving consistent access checks.
 
 `Accounting.Accounts`, `Configurations`, `Revisions`, and `Receipts` have tenant RLS and restricted
 writes through `Accounting.Save`. The command validates current session/role authority, serializes

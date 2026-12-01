@@ -23,7 +23,6 @@ public static partial class PasswordPrincipalProvisioning
             throw new ArgumentException("Provide three distinct contained users for the Workbench roles and a 32-byte proof key.");
         }
 
-        // Load every input before opening a transaction; never leave earlier roles behind on an input error.
         var prepared = new List<(string User, string Role, string Password)>();
         foreach (var definition in definitions)
         {
@@ -45,7 +44,6 @@ public static partial class PasswordPrincipalProvisioning
 
         foreach (var definition in prepared)
         {
-            // Identifier grammar is closed above. Existing users keep their password and must carry only this role.
             var escapedPassword = definition.Password.Replace("'", "''", StringComparison.Ordinal);
             await using var command = new SqlCommand($"""
                 DECLARE @userId int = USER_ID(N'{definition.User}');

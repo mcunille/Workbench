@@ -47,6 +47,8 @@ the first request after idle may therefore have cold-start latency.
 For self-hosting, the application origin listener is private to the deployment network by default.
 Only explicitly configured proxy addresses or narrow networks may supply forwarded scheme or
 client-address data, within a configured hop limit. Forwarded host is never consumed.
+Proxy network validation checks IPv6 prefixes directly for mapped IPv4 overlap because framework
+address normalization can obscure it.
 Production configuration requires an allowlisted public host and one canonical public origin. Security
 links and redirects use that configured origin and never request-supplied host or forwarded metadata.
 Startup validation rejects inconsistent proxy, origin, provider, and replica settings.

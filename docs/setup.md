@@ -112,6 +112,11 @@ failure. Existing credentials and committed bootstrap state are reused. Newer or
 migration history is rejected before migration. Do not edit migration-history rows, copy state
 between worktrees, or delete unfamiliar Docker resources to make a retry succeed.
 
+Development inspection uses the database owner to determine whether bootstrap has any tenant
+rows. A workload principal can see an empty result under tenant RLS even when tenants exist.
+Inspection reports which expected roles exist. The idempotent password-principal provisioning
+command validates actual principal membership and permissions.
+
 To remove this environment's database, blobs, containers, network, and local credentials, first
 inspect `dev-status`, then supply its exact environment ID:
 

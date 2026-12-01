@@ -22,8 +22,6 @@ public static class DevelopmentDatabaseInspection
         if (IsCompatibleLineage(known, applied))
             return true;
 
-        // Retained previews applied both PO-03 steps before they were consolidated. Accept only
-        // that completed sequence; never rewrite history or allow the removed step on its own.
         const string consolidated = "20260917010000_AddSupplierBasedDraftPricing";
         var index = Array.IndexOf(known.ToArray(), consolidated);
         if (index < 0 || !applied.Contains(consolidated, StringComparer.Ordinal)) return false;
@@ -48,8 +46,6 @@ public static class DevelopmentDatabaseInspection
         if (index < 1 || known[index - 1] != "20260917010000_AddSupplierBasedDraftPricing"
             || !known.Skip(index).Take(transition.Length).SequenceEqual(transition, StringComparer.Ordinal)) return false;
 
-        // The retained main and beta branches predate the preparatory migration. Accept their
-        // exact histories and ordered intermediate beta upgrades, never arbitrary known subsets.
         string[][] retainedSuffixes =
         [
             [financial, correction],
@@ -65,8 +61,6 @@ public static class DevelopmentDatabaseInspection
     {
         await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        // Tenant RLS intentionally hides rows from workload identities. Only the setup owner
-        // can establish the same whole-database empty condition used by ProvisionTenant.
         await using (var owner = new SqlCommand("SELECT USER_NAME()", connection))
         {
             if (!string.Equals(await owner.ExecuteScalarAsync(cancellationToken) as string, "dbo", StringComparison.Ordinal))
@@ -87,8 +81,6 @@ public static class DevelopmentDatabaseInspection
             bootstrapped = Convert.ToInt32(await bootstrap.ExecuteScalarAsync(cancellationToken)) == 1;
         }
 
-        // This is presence information, not a security attestation. The existing idempotent
-        // PasswordPrincipalProvisioning command remains authoritative for principal validation.
         await using var roles = new SqlCommand("""
             SELECT name FROM sys.database_principals
             WHERE type='R' AND is_fixed_role=0
