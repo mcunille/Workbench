@@ -2,7 +2,6 @@
 
 namespace Workbench.Server.Inventory;
 
-// A seekable ZIP target whose writes (including disposal/central-directory writes) are bounded.
 internal sealed class PackageBuffer(int maximumBytes) : MemoryStream
 {
     private void RequireSpace(int count)
@@ -13,7 +12,6 @@ internal sealed class PackageBuffer(int maximumBytes) : MemoryStream
 
     private void Reserve(long length)
     {
-        // MemoryStream's default doubling can allocate beyond the content ceiling.
         if (length > Capacity)
             Capacity = (int)Math.Min(maximumBytes, Math.Max(length, Math.Max(256, 2L * Capacity)));
     }

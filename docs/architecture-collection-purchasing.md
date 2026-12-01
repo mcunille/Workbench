@@ -9,21 +9,24 @@ Collection export retrieves current item and acquisition facts as CSV v2. The
 [H12](specs/2026-09-11-h12-acquisition-export.md) added acquisition-aware CSV and ZIP v2.
 Collectors explicitly select active records or active plus archived records; search and loaded pages
 do not narrow the export. A bounded SERIALIZABLE read under the existing web principal and tenant
-RLS captures one collection state, releasing locks before encoding and delivery. Concurrent writes
-may briefly wait. Preparation fails without a file above 10,000 records or 32 MiB, after a 30-second
+RLS captures one collection state. Range locks cover the selected scope and ordering, and related
+acquisition reads stay in that transaction. Release locks before encoding and delivery. CSV streams
+one bounded row at a time into the response buffer. Concurrent writes may briefly wait. Preparation
+fails without a file above 10,000 records or 32 MiB, after a 30-second
 preparation deadline, or on database failure. Each application instance admits two preparations.
 
 The authenticated, antiforgery-protected POST `/api/beta/items/export` buffers a complete private CSV
-attachment and revalidates the session before returning it. No job, shared link or server export file
-is introduced by export preparation. The browser offers Download only after the complete body arrives;
-its private file and selected scope survive ordinary navigation and appearance changes. Prepared
+attachment and resolves the protected session cookie afresh before returning it. Preparation
+requires no job, shared link or server export file. The browser offers Download only after the
+complete body arrives. Its private file and selected scope survive ordinary navigation and appearance changes. Prepared
 files expire after ten minutes and clear on sign-out, identity change, or reload. This is a text
 portability feature, not a restorable backup. See the [CSV contract](collection-export.md).
 
 The package endpoint, POST `/api/beta/items/export-package`, returns a bounded ZIP containing CSV v2,
 manifest.json, README.txt, exact stored current detail photographs and acquisition documents.
 One tenant-scoped SQL snapshot captures items, acquisition facts and links, and immutable photo/document
-revision references. Provider reads then verify required lengths/digests outside the SQL transaction;
+revision references. Using those references keeps replacement and removal from changing the selected
+files after capture. Provider reads then verify required lengths and digests outside the SQL transaction;
 the complete archive is prepared in memory before session revalidation and delivery. A missing,
 corrupt or unavailable required file fails the whole preparation. Shared acquisitions and documents
 appear once, with only in-scope item links; document contents are not redacted and may describe
@@ -46,6 +49,8 @@ Restricted create/update commands check item and acquisition versions. The restr
 `Inventory.ChangeAcquisitionLink` command atomically connects, replaces, or removes a relationship,
 checking the active item, expected membership, and old/target acquisition versions. It locks the
 item first and acquisitions in deterministic order, then advances the affected rowversions.
+Readback of the item and acquisition versions uses the same item-first lock order so a concurrent
+context update cannot split the pair across two committed states.
 Removing the last connection preserves the acquisition. Creation retries never create another
 item, and old acquisition-creation replays cannot restore a removed or replaced connection.
 Empty acquisitions remain discoverable so correcting membership does not destroy origin context.
@@ -66,9 +71,12 @@ Restricted prepare/finalize commands enforce active linkage, versions, capacity 
 evidence. Pending uploads reserve capacity but remain absent from saved document lists. Provider
 publication and integrity verification precede the SQL transaction exposing the document; a losing
 finalization retires its bytes through the existing retention lifecycle. Session application locks
-serialize exact request UUIDs across replicas. Rename and removal retain command evidence; successful
-replay does not resurrect removed documents. Original validated bytes are private attachment downloads
-after complete bounded digest verification. The [provider runbook](operations/blob-and-service-providers.md#acquisition-document-validation)
+serialize exact tenant request UUIDs across replicas while provider I/O runs outside item locks.
+Durable operation evidence survives a disconnected session. Document lists read membership,
+documents and versions under the writer's lock order. Rename and removal retain command evidence.
+Replaying a successful command preserves any later removal. Downloads return the original validated bytes
+after checking the immutable document length and digest as well as the attachment revision.
+The [provider runbook](operations/blob-and-service-providers.md#acquisition-document-validation)
 owns content policy, parser qualification, resource bounds and recovery behavior.
 
 `Inventory.Items` holds tenant-owned physical identities. H1 enforces `TrackingKind = Individual`
@@ -85,7 +93,12 @@ loss clears protected client state.
 
 Creation request identity is separate from the server-assigned item ID so retries resolve the
 same operation while intentionally identical pieces remain valid separate records. Button disabling
-alone cannot settle a lost response. Drafts stay in memory to avoid leaving private collection data
+alone cannot settle a lost response. The unique tenant/request index chooses the committed winner
+of a competing insert. After the failed insert transaction ends, replay reads that winner through
+the tenant filter. The first edit captures the original creation fields atomically with the update.
+Replay reads the snapshot after the item, so an absent snapshot means the previously read fields
+still represent creation. Edit responses read saved details before releasing the write lock.
+Drafts stay in memory to avoid leaving private collection data
 in browser storage after authentication ends. Bounded chronological traversal keeps every item
 reachable without an unbounded query; it does not promise a frozen collection snapshot.
 
@@ -108,6 +121,10 @@ old pair under the existing retention rules. Exact retries resolve uncertain ack
 An item-scoped SQL procedure compares rowversion and changes only `CurrentPhotoId`; the runtime
 retains its denial of direct item UPDATE/DELETE. Tenant-qualified foreign keys and RLS protect
 both new tables. Photo authority follows the existing authenticated inventory membership.
+The photo workflow checks access to the item before using its scoped attachment capability.
+Session application locks serialize exact retries across replicas while provider I/O proceeds outside
+item locks. Durable pending revisions survive disconnects. If releasing the lock fails, clear the
+connection pool so the locked session cannot be reused.
 
 Photo URLs resolve the current item/photo relationship and session on every request. Responses
 are private/no-store and verified to EOF before successful delivery. There are no public provider

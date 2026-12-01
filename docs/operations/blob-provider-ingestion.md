@@ -9,6 +9,9 @@ user-visible retry behavior. The following limits describe server and storage op
 
 The API independently limits the prepared file to 4 MiB and 2,048 pixels per axis. Multipart
 overhead is bounded to an additional 64 KiB, including requests without Content-Length. The
+upload requires a CSRF header before antiforgery can parse multipart data. Buffering remains in
+memory under the total limit, including for chunked requests. Header inspection rejects animation
+and covers JPEG multi-picture metadata through the start of scan data. The
 server reconstructs a WebP detail image and a thumbnail within 384 pixels; the combined encoded
 output is bounded to 10 MiB. It removes EXIF/GPS, input ICC, XMP, comments, and embedded previews
 after orientation/sRGB conversion. No original bytes or client filename are persisted.
@@ -56,7 +59,8 @@ Rasterizing paperwork would change the supplied evidence; download the validated
 Attachment delivery avoids exposing inline PDF active content. Documents belong to the shared
 acquisition rather than being duplicated per piece; correct content by adding a new file and
 removing the mistaken one, keeping that correction explicit.
-Each file is limited to 10 MiB; the multipart request allows another 64 KiB. Accepted raster formats
+Admission runs before antiforgery, form parsing, or body buffering. Each file is limited to
+10 MiB. The multipart request allows another 64 KiB. Accepted raster formats
 are single-frame JPEG, PNG, and WebP, with at most 40 million pixels and 12,000 pixels per axis.
 The document validator shares the photograph native-processing semaphore. It temporarily raises
 native dimension/profile limits only while holding that semaphore, then restores the photograph
@@ -69,7 +73,9 @@ original-syntax preflight. The packaged license and third-party terms ship in
 `third-party-notices/PdfPig.txt`. PdfPig's strict parser silently normalizes duplicate dictionary
 keys; the preflight therefore checks original indirect-object and cross-reference-trailer syntax,
 including nested dictionaries and escaped names, before accepting the normalized object graph.
-Every current cross-reference object and each page is inspected. Files must have 1–200 pages.
+Every current cross-reference object and each page is inspected, including objects outside the
+visible page graph. An indirect reference counts as one syntax value, and escaped parentheses
+do not change literal-string nesting. Files must have 1–200 pages.
 
 Supported PDF stream encodings are unfiltered data, Flate, ASCII85, and ASCIIHex. DCT/JPEG is accepted
 only as the final encoding of a standard image object, with its JPEG bytes independently decoded by
@@ -79,10 +85,11 @@ object/cross-reference streams, inline images, stream prediction/decode paramete
 Re-exporting to a PDF without those features or uploading a supported raster is required; acceptance
 of every otherwise valid PDF is not claimed.
 
-Encrypted files, action entry points (including otherwise benign actions), forms, JavaScript,
+Passive destinations are allowed. Encrypted files, action entry points of any subtype, forms, JavaScript,
 external file references, embedded files, 3D, PostScript, and rich media are rejected. No public blob
 URL or inline PDF rendering is offered. These checks are format and active-content validation,
-not antivirus certification.
+not antivirus certification. Responses use fixed validation messages because parser diagnostics
+can contain supplied content.
 
 PDF resource guards limit traversal to 50,000 current objects, 250,000 tokens, and depth 64. Flate
 expansion is checked before the library decoder allocates output, with a 64 MiB per-stream limit;

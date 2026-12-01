@@ -54,7 +54,6 @@ public static class ItemExportEndpoints
         {
             List<ExportItem> items;
             DateTimeOffset exportedAt;
-            // Serializable range locks cover the scope predicate and ordering until the whole projection is read.
             await using (var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken))
             {
                 items = await database.Items.AsNoTracking().TagWith("H7 collection export")
@@ -101,7 +100,6 @@ public static class ItemExportEndpoints
         SessionService sessions, IOptionsMonitor<CookieAuthenticationOptions> cookieOptions,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        // Re-open the protected cookie and resolve authoritatively, rather than accepting cached authentication.
         var options = cookieOptions.Get(SessionCookieHandler.Scheme);
         var cookie = options.CookieManager.GetRequestCookie(http, options.Cookie.Name!);
         var token = cookie is null ? null : options.TicketDataFormat.Unprotect(cookie)?.Principal

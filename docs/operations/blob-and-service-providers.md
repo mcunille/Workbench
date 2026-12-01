@@ -209,6 +209,9 @@ migration and restore requirements still apply. Repeated failures should be inve
 protected reconciliation/recovery procedure above, not by dropping photos from the export.
 
 Packages use bounded process memory; no export jobs or temporary disk artifacts are persisted.
+The ZIP buffer enforces its capacity through entry writes and archive disposal, including the
+central directory. Its growth policy avoids allocating beyond the cap. The manifest writer
+flushes per item to bound serializer staging.
 At most two CSV/ZIP preparations run per application instance. Each ZIP can retain up to 128 MiB
 of archive data, a final response copy, up to 32 MiB CSV and 16 MiB manifest, plus bounded projection,
 serializer and transfer buffers. Budget memory for concurrent preparation and in-flight response
