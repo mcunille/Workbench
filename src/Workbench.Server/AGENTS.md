@@ -1,6 +1,6 @@
 # Server guidance
 
-These rules supplement the root guidance, including TDD, mutation testing, and Gherkin comments.
+These rules supplement the root guidance, including TDD and mutation testing.
 
 - Unit-test business rules independently of HTTP and persistence. Test endpoint behavior through HTTP, using authenticated requests when applicable, so routing, binding, authorization, and response handling are exercised.
 - When persistence is involved, use real SQL Server integration tests for transactions, constraints, concurrency, and tenant isolation. In-memory substitutes and mocked repositories do not establish database behavior. Include cross-tenant reads and writes and competing operations when those boundaries are affected.

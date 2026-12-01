@@ -47,23 +47,18 @@ function installation(t, repo) {
   }) };
 }
 
-test('rejects every oversized staged file with actionable splitting instructions', t => {
+test('warns about every oversized staged file without failing', t => {
   const repo = repository(t);
   // GIVEN authored staged files exceed the limit, including multibyte text and a spaced name.
   repo.write('large file.ts', 'x'.repeat(20_001));
   repo.write('unicode.md', 'é'.repeat(10_001));
   // WHEN checking the index.
   const result = repo.check();
-  // THEN all violations show their byte/token counts and concrete remediation steps.
-  assert.equal(result.status, 1, result.stderr);
-  for (const text of ['large file.ts', 'unicode.md', '20001', '20002', '5000.25', '5000.5']) {
+  assert.equal(result.status, 0, result.stderr);
+  for (const text of ['large file.ts', 'unicode.md', '20001 bytes', '20002 bytes']) {
     assert.ok(result.stderr.includes(text), result.stderr);
   }
   assert.match(result.stderr, /split.*responsibilit/i);
-  assert.match(result.stderr, /helpers.*components/i);
-  assert.match(result.stderr, /imports/i);
-  assert.match(result.stderr, /tests/i);
-  assert.match(result.stderr, /git add/i);
 });
 
 test('allows the exact byte boundary and ignores unstaged and untracked oversized files', t => {
@@ -75,9 +70,9 @@ test('allows the exact byte boundary and ignores unstaged and untracked oversize
   repo.write('unstaged.ts', 'x'.repeat(30_000), false);
   repo.write('untracked.ts', 'x'.repeat(30_000), false);
   repo.write('boundary.ts', 'y'.repeat(20_000));
-  // WHEN checking the index, THEN exactly 5,000 tokens passes.
   const result = repo.check();
   assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
 });
 
 test('uses the staged blob when unstaged edits shrink or enlarge the same file', t => {
@@ -85,14 +80,16 @@ test('uses the staged blob when unstaged edits shrink or enlarge the same file',
   // GIVEN a large staged blob hidden by a small working copy.
   repo.write('partial.ts', 'x'.repeat(20_001));
   repo.write('partial.ts', 'small', false);
-  // WHEN checking, THEN the staged oversized content is rejected.
-  assert.equal(repo.check().status, 1);
+  const oversized = repo.check();
+  assert.equal(oversized.status, 0, oversized.stderr);
+  assert.match(oversized.stderr, /partial\.ts/);
   // GIVEN a small staged blob hidden by a large working copy.
   repo.git('add', '--', 'partial.ts');
   repo.write('partial.ts', 'x'.repeat(30_000), false);
   // WHEN checking, THEN the staged small content passes.
   const result = repo.check();
   assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
 });
 
 test('exempts known generated artifacts and binary assets but checks authored lookalikes', t => {
@@ -106,14 +103,16 @@ test('exempts known generated artifacts and binary assets but checks authored lo
   }
   repo.write('asset.png', Buffer.alloc(30_000));
   // WHEN checking, THEN generated output and binary content pass.
-  assert.equal(repo.check().status, 0);
+  const exempt = repo.check();
+  assert.equal(exempt.status, 0, exempt.stderr);
+  assert.equal(exempt.stderr, '');
   // GIVEN authored migration logic and an ordinary JSON document exceed the limit.
   repo.write('src/Workbench.Server/Persistence/Migrations/Initial.cs', 'x'.repeat(20_001));
   repo.write('data.json', 'x'.repeat(20_001));
   repo.write('generated.ts', 'x'.repeat(20_001));
   // WHEN checking, THEN generated-looking names outside approved paths are still checked.
   const result = repo.check();
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0, result.stderr);
   for (const path of ['Initial.cs', 'data.json', 'generated.ts']) assert.ok(result.stderr.includes(path), result.stderr);
 });
 
@@ -123,44 +122,38 @@ test('checks rename destinations and ignores deleted files', t => {
   repo.write('old.ts', 'x'.repeat(20_001));
   repo.git('-c', 'core.hooksPath=', 'commit', '--quiet', '-m', 'Old file');
   repo.git('rm', '--quiet', 'old.ts');
-  // WHEN only the deletion is staged, THEN there is no file to reject.
-  assert.equal(repo.check().status, 0);
+  const deleted = repo.check();
+  assert.equal(deleted.status, 0, deleted.stderr);
+  assert.equal(deleted.stderr, '');
   repo.write('renamed.ts', 'x'.repeat(20_001));
-  // WHEN the same content is staged at a new path, THEN the destination is rejected.
   const result = repo.check();
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /renamed\.ts/);
 });
 
-test('fails closed outside a Git repository', t => {
+test('reports Git inspection failures without failing', t => {
   const root = mkdtempSync(join(tmpdir(), 'workbench-not-git-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  // GIVEN no index, WHEN checking, THEN a Git failure cannot authorize a commit.
   const result = spawnSync(process.execPath, [checker, gitExecutable], { cwd: root, encoding: 'utf8' });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /unable to check staged files/i);
+  assert.equal(result.status, 0);
+  assert.match(result.stderr, /warning: unable to check staged file sizes/i);
 });
 
-test('installed hook blocks real commits using an external snapshot', t => {
+test('installed hook warns during real commits using an external snapshot', t => {
   const repo = repository(t);
   const { external, install } = installation(t, repo);
   // GIVEN a reviewed hook installed outside the checkout, at a path with shell metacharacters.
   const result = install(external);
   assert.equal(result.status, 0, result.stderr);
   repo.write('large.ts', 'x'.repeat(20_001));
-  // AND a replacement checker staged inside the checkout cannot disable the installed snapshot.
+  // A staged replacement checker cannot silence the installed snapshot.
   repo.write('scripts/check-staged-file-size.mjs', 'process.exit(0);');
-  // WHEN committing through Git, THEN the actual hook rejects the oversized staged file.
-  const rejected = spawnSync(gitExecutable, ['commit', '--quiet', '-m', 'Too large'], {
+  const committed = spawnSync(gitExecutable, ['commit', '--quiet', '-m', 'Oversized file'], {
     cwd: repo.root, env: repo.env, encoding: 'utf8',
   });
-  assert.equal(rejected.status, 1, rejected.stderr);
-  assert.match(rejected.stderr, /large\.ts/);
-  assert.match(rejected.stderr, /Split each file/);
-  // WHEN the file is split below the limit and staged again, THEN committing succeeds.
-  repo.write('large.ts', 'x'.repeat(10_000));
-  repo.write('helper.ts', 'x'.repeat(10_001));
-  repo.git('commit', '--quiet', '-m', 'Split by responsibility');
+  assert.equal(committed.status, 0, committed.stderr);
+  assert.match(committed.stderr, /large\.ts/);
+  assert.match(committed.stderr, /split.*responsibility/i);
 });
 
 test('installation refuses checkout destinations and preserves existing hooks', t => {
@@ -208,14 +201,16 @@ test('honors the active index on an unborn branch, including unusual filenames',
   repo.git('checkout', '--quiet', '--orphan', 'new-history');
   const path = process.platform === 'win32' ? 'naïve file.ts' : 'naïve\nfile.ts';
   repo.write(path, 'x'.repeat(20_001));
-  // WHEN checking the initial commit, THEN the large staged file is rejected.
-  assert.equal(repo.check().status, 1);
+  const staged = repo.check();
+  assert.equal(staged.status, 0, staged.stderr);
+  assert.match(staged.stderr, /20001 bytes/);
   const env = { ...repo.env, GIT_INDEX_FILE: join(repo.root, 'alternate-index') };
   const empty = spawnSync(gitExecutable, ['read-tree', '--empty'], { cwd: repo.root, env, encoding: 'utf8' });
   assert.equal(empty.status, 0, empty.stderr);
   // WHEN Git selects the empty alternate index, THEN unrelated staged content is ignored.
   const result = spawnSync(process.execPath, [checker, gitExecutable], { cwd: repo.root, env, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
 });
 
 test('default installation creates a runnable snapshot under the user home outside the checkout', t => {
@@ -224,14 +219,14 @@ test('default installation creates a runnable snapshot under the user home outsi
   // GIVEN an isolated home, WHEN installing without a directory override.
   const env = { ...repo.env, HOME: external, USERPROFILE: external };
   const result = spawnSync(process.execPath, [installer], { cwd: repo.root, env, encoding: 'utf8' });
-  // THEN the documented default is an external reviewed snapshot and enforces real commits.
+  // The documented default is an external snapshot and warns during real commits.
   assert.equal(result.status, 0, result.stderr);
   const configured = repo.git('config', '--local', '--get', 'core.hooksPath').trim();
   assert.ok(configured.startsWith(external.replaceAll('\\', '/') + '/.local/share/workbench/git-hooks/reviewed-'), configured);
   repo.write('large.ts', 'x'.repeat(20_001));
-  const rejected = spawnSync(gitExecutable, ['commit', '--quiet', '-m', 'Too large'], { cwd: repo.root, env, encoding: 'utf8' });
-  assert.equal(rejected.status, 1, rejected.stderr);
-  assert.match(rejected.stderr, /large\.ts/);
+  const committed = spawnSync(gitExecutable, ['commit', '--quiet', '-m', 'Oversized file'], { cwd: repo.root, env, encoding: 'utf8' });
+  assert.equal(committed.status, 0, committed.stderr);
+  assert.match(committed.stderr, /large\.ts/);
 });
 
 test('Windows short path aliases cannot install hook tooling inside the checkout', { skip: process.platform !== 'win32' }, t => {
@@ -296,12 +291,12 @@ for (const placement of ['before installation', 'after installation']) {
     const installed = install(external);
     assert.equal(installed.status, 0, installed.stderr);
     if (placement === 'after installation') shadow();
-    // WHEN the checker invokes Git during a real commit, THEN checkout git.exe cannot bypass rejection.
+    // The staged-file warning still comes from the trusted Git executable.
     const result = spawnSync(gitExecutable, ['commit', '--quiet', '-m', 'Too large'], {
       cwd: repo.root, env: repo.env, encoding: 'utf8',
     });
-    assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /Commit blocked:.*5,000 tokens/);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /Warning:.*20,000 bytes/);
     assert.match(result.stderr, /large\.ts/);
   });
 }

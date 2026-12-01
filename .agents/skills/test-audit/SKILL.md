@@ -42,7 +42,7 @@ real database may already own the contract. Browser coverage must likewise add a
 browser-specific failure or necessary integration proof, rather than replay the
 same lower-layer matrix. Keep the smallest cases needed for that distinct risk.
 
-Keep repository TDD, characterization, Gherkin comments, and focused mutation
+Keep repository TDD, characterization, and focused mutation
 requirements. Use `start-refactor` for applicable behavior-preserving refactors;
 use `review-pr` only for user-requested PR review with its publication gate.
 
@@ -187,8 +187,8 @@ outputs. Follow [CONTRIBUTING.md](../../../CONTRIBUTING.md) for authoritative ga
 5. Inspect `git diff --numstat`; report production/tooling separately from tests
    and test support. If claiming a performance improvement, measure comparable
    before/after cohorts as described in the test-ownership guide.
-6. Complete internal review through the selected superpowers workflow; review
-   the entire change. State verification blockers without claiming completion.
+6. Follow the [internal review guidance](../../../docs/development-workflow.md#internal-review-and-skills)
+   for the entire change. State verification blockers without claiming completion.
 
 ## Landing and continuation
 

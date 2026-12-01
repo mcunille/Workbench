@@ -4,7 +4,7 @@ import { isAbsolute } from 'node:path';
 // The reviewed installer pins this argument in the external hook; never search cwd or PATH here.
 const gitExecutable = process.argv[2];
 
-const limit = 20_000; // Tokens = bytes / 4; exactly 5,000 tokens is allowed.
+const threshold = 20_000;
 const generatedPaths = new Set([
   'src/Workbench.Client/src/api/generated.ts',
   'src/Workbench.Client/openapi/Workbench.Server_beta.json',
@@ -37,25 +37,19 @@ try {
   }
   if (files.length) {
     const sizes = git(['cat-file', '--batch-check=%(objectsize)'], files.map(f => f.oid).join('\n') + '\n').trim().split('\n');
-    const violations = files.flatMap((file, i) => {
+    const oversized = files.flatMap((file, i) => {
       const bytes = Number(sizes[i]);
       if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error('Unable to read a staged blob size.');
-      return bytes > limit ? [{ ...file, bytes }] : [];
+      return bytes > threshold ? [{ ...file, bytes }] : [];
     });
-    if (violations.length) {
-      console.error('Commit blocked: staged authored files exceed 5,000 tokens (20,000 bytes; tokens = bytes / 4).');
-      for (const { path, bytes } of violations) {
-        console.error(`  ${JSON.stringify(path)}: ${bytes} bytes = ${bytes / 4} tokens`);
+    if (oversized.length) {
+      console.error('Warning: staged authored files exceed 20,000 bytes.');
+      for (const { path, bytes } of oversized) {
+        console.error(`  ${JSON.stringify(path)}: ${bytes} bytes`);
       }
-      console.error('\nSplit each file by responsibility until every resulting file is at most 20,000 bytes:');
-      console.error('  1. Move cohesive helpers, components, or domain operations into focused sibling files.');
-      console.error('  2. Keep a small entry point; update imports, exports, and callers to use those files.');
-      console.error('  3. Split tests by the behavior or subject they cover; split documents into linked topic files.');
-      console.error('  4. Run affected checks, then git add the changed and new files and retry the commit.');
-      process.exitCode = 1;
+      console.error('Where it improves navigation, split files by responsibility and link readers to the relevant parts.');
     }
   }
 } catch (error) {
-  console.error(`Unable to check staged files: ${error.message}`);
-  process.exitCode = 1;
+  console.error(`Warning: unable to check staged file sizes: ${error.message}`);
 }

@@ -26,10 +26,9 @@ keeping tests green. Cover important failure cases as well as successful behavio
 For behavior-preserving refactors, add missing characterization coverage before refactoring and
 keep existing tests green; do not invent a failing requirement for unchanged behavior.
 
-Structure tests with Gherkin comments: `GIVEN` the initial condition, optional `AND` conditions,
-`WHEN` the action, and `THEN` the expected behavior, with optional `AND` outcomes. Describe domain
-conditions and observable results next to the relevant setup, action, and assertions. Use comments
-in the existing test framework; a separate Gherkin framework is not required.
+Use descriptive test names, readable setup, and assertions about observable behavior. Add comments
+when a domain condition or subtle assertion needs explanation. This guidance governs comment
+format for new or edited tests, including work based on older specs.
 
 Use mutation testing to assess whether tests detect meaningful changes to behavior, especially
 business rules, authorization, validation, and state transitions. Start with affected code using

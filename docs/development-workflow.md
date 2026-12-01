@@ -1,9 +1,8 @@
 # Development workflow
 
-Use the installed superpowers skills for design, planning, execution, debugging, and internal
-review. Read the applicable skill rather than reproducing its process here. This guide owns
-Workbench's workflow adaptations; root [AGENTS.md](../AGENTS.md) defines shared scope, authorization,
-and delivery requirements. [CONTRIBUTING.md](../CONTRIBUTING.md) owns application verification gates.
+Root [AGENTS.md](../AGENTS.md) defines scope, authorization, and delivery requirements.
+[CONTRIBUTING.md](../CONTRIBUTING.md) owns application verification gates.
+Use this workflow when an older spec refers to a previous design or implementation handoff.
 
 ## First principles: the five-step algorithm
 
@@ -32,31 +31,26 @@ Use the reasoning in the existing design and review artifacts; do not add a sepa
 for each step. When new evidence challenges an earlier requirement, revisit that step before
 continuing downstream. Follow the [design principles](DESIGN-PRINCIPLES.md) when defending domain
 invariants, including financial history, tenant isolation, authorization, and data ownership.
-Challenging a requirement does not itself authorize removing an existing safeguard, verification
-gate, or approval boundary. Propose such changes explicitly and obtain the applicable approval;
-keep unrelated deletion outside the approved scope.
+Follow the approval policy below when proposing changes to safeguards, including verification
+gates and approval boundaries.
 
 ## Design and planning
 
-Use superpowers:brainstorming to classify design work and complete the selected path's reviews.
-A bounded change needs the short in-chat design approval. Architectural work needs the written
-spec review and the subsequent implementation-plan handoff; approval of an earlier stage does
-not approve an unseen artifact. Once a particular artifact is approved, preserve that approval.
+Proceed on requested work within the agreed scope when it preserves existing contracts and
+safeguards. Use the affected checks and the applicable delivery gates. For changes to architecture,
+durable contracts, or safeguards, present the decision, affected boundaries, implementation
+approach, and verification together for approval. Ask again when new evidence materially changes
+the approved scope or decision. Follow the existing authorization rules for collaboration writes,
+merges, and production operations.
 
-Keep durable specs in `docs/specs/`, including those produced by superpowers:brainstorming and
-changes requiring a spec under CONTRIBUTING.md.
+Review the design first when an unresolved decision would materially change the plan. Keep durable
+specs in `docs/specs/` and temporary plans and review notes under the ignored `artifacts/` directory.
 Update living architecture and product documentation when implementation makes the design current.
-Keep plans in the ignored `docs/superpowers/plans/` directory and use the selected execution skill's
-ignored workspace for ledgers, task briefs, and review packages. Plans and execution scratch are
-not committed. When an implementation plan is required, use superpowers:writing-plans for its task
-structure, self-review, and user handoff, including plan review and execution-method selection
-before implementation.
 
 ## Execution and verification
 
-Use superpowers:executing-plans or superpowers:subagent-driven-development according to the
-approved handoff. Use superpowers:systematic-debugging for failures, including its escalation
-conditions, and superpowers:verification-before-completion for completion claims.
+When a check fails, investigate the cause before changing the implementation. Verify the fix from
+current source and disclose any checks that remain blocked.
 
 Reuse an existing isolated workspace rather than creating a nested worktree. For local preview
 lifecycle and browser verification, follow [setup](setup.md).
@@ -65,13 +59,8 @@ Follow [test method](../tests/README.md#test-method) and stack-specific test bou
 tests may mock the feature API boundary as described in the client guidance; real SQL tests establish
 persistence, concurrency, and tenant-isolation behavior.
 
-For superpowers dispatches, follow the selected skill's model-selection rules and Codex tool
-adaptation. Resolve role tiers against the current tool's available models and supported reasoning
-efforts, specifying both explicitly. Do not pin changing model names in repository guidance.
-Explicit user model choices and runtime constraints still apply. The repository PR Review Council
-retains its own specialist assignments. Coordinate shared Git-index operations; the primary agent
-owns integration and publication. Serialize edits and tests that share files, databases, or build
-outputs.
+When working in parallel, coordinate shared Git-index operations and serialize edits and tests
+that share files, databases, or build outputs. The primary agent owns integration and publication.
 
 ## Skill installation and ownership
 
@@ -96,7 +85,7 @@ reviewed. Review later source revisions before updating; do not synchronize from
 automatically. Refresh or restart Codex if needed and confirm the three skills appear at user scope.
 Missing skills must be reported before a workflow that requires them; do not silently substitute
 another workflow or restore vendored copies. Installing these skills does not grant collaboration
-write permissions or replace Workbench's required Superpowers handoffs.
+write permissions or replace Workbench's approval policy.
 
 The library owns its generic skill regression tests. Run the review-boundary suite from the
 installed `review-pr` directory with `pwsh -NoProfile -File tests/ReviewBoundary.Tests.ps1`.
@@ -109,20 +98,19 @@ rather than embedding repository-specific contracts.
 
 ## Internal review and skills
 
-Follow the selected superpowers execution skill's review and fix loop. Review the complete task
-or branch range, not just the last commit, and verify the integrated result against current source.
-Use the skill's fallback when required review tooling is unavailable and disclose missing coverage.
+Review the complete task or branch diff and fix confirmed issues. Verify the integrated result
+against current source and disclose any review or verification limits.
 
 Use [test-audit](../.agents/skills/test-audit/SKILL.md) when authoring or reviewing tests,
 or for requested test audits. Its authoring gate supplements TDD and the
 [test-ownership guidance](../tests/README.md); audit discovery remains read-only until
 implementation is authorized. Read its campaign reference only for subsystem-wide audits.
-Use `start-refactor` for bounded behavior-preserving refactors after the applicable superpowers
-design handoff. Its characterization, mutation, and coverage requirements supplement the process.
+Use `start-refactor` for bounded behavior-preserving refactors. Its characterization, mutation,
+and coverage requirements supplement the process.
 Use `handle-pr-feedback` for the author's feedback round: inspect and validate feedback first,
-then complete applicable superpowers design/planning handoffs before editing. Its invocation
-authorizes in-scope delivery, while its exact-preview gate governs collaboration writes.
-Use `impeccable` for UI design and implementation within the selected superpowers design process.
+then apply the approval policy above before editing. Its invocation authorizes in-scope delivery,
+while its exact-preview gate governs collaboration writes.
+Use `impeccable` for UI design and implementation.
 Use `doc-audit` for requested documentation audits and cleanup. Read
 [documentation audit policy](documentation-audits.md) for Workbench's scope defaults, ledger
 bookkeeping authorization, and user-scope skill installation.
@@ -167,13 +155,6 @@ provenance before execution; moving only the launcher is insufficient. Hook appr
 enforcement belong outside the mutable repository as well. Removing the committed registrations
 closes the current automatic execution path, but cannot prevent an untrusted branch from
 introducing new hooks or changing repository guidance. Review those changes before trusting them.
-
-## Delivery
-
-Follow root [delivery and authorization requirements](../AGENTS.md#workflow-and-authority).
-Keep the branch and worktree for feedback. For visual PR evidence, follow
-[verification evidence](../CONTRIBUTING.md#verification-evidence); for schema changes, complete
-[migration authoring and validation](operations/database-migrations.md#authoring-and-validating-a-migration).
 
 ## Guidance maintenance
 

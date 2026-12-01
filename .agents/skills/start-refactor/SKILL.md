@@ -13,10 +13,8 @@ bounded evidence, not a mathematical proof of equivalence.
 
 Follow the user's explicit scope and existing authorization. Root [AGENTS.md](../../../AGENTS.md)
 owns approval and delivery boundaries; [CONTRIBUTING.md](../../../CONTRIBUTING.md) owns application
-verification. Complete the applicable superpowers:brainstorming design handoff before refactoring;
-for bounded work, present the short in-chat design and wait for its approval. Preserve approval of
-an already reviewed design, then continue through verification and PR delivery. Read
-[the development workflow](../../../docs/development-workflow.md) for planning and internal review.
+verification. Follow the [development workflow](../../../docs/development-workflow.md) for design,
+planning, and internal review.
 
 Keep the refactor within one project or feature folder. Allowed moves include method/function
 extraction, guard clauses, flattening, local or private/internal renames, constants, deduplication,
@@ -47,11 +45,8 @@ Read only the relevant stack reference:
 - [dotnet.md](references/dotnet.md) for `src/Workbench.Server` or `src/Workbench.Database`.
 - [web.md](references/web.md) for `src/Workbench.Client`.
 
-Include the target, safety net, structural changes, verification, and delivery in the short design.
-Bounded work needs no implementation-plan document. If scope requires a written plan, use
-superpowers:writing-plans and its execution handoff. Follow the selected superpowers workflow for
-delegation, model selection, and internal review; serialize edits and tests sharing source, build
-outputs, or databases.
+Identify the target, characterization coverage, intended structural changes, and verification
+before editing. Bounded work needs no implementation-plan document.
 
 Run the affected stack's suite on unchanged code and record the command and outcome. Investigate
 baseline failures before changing that target; distinguish unrelated or unavailable checks from
@@ -64,8 +59,7 @@ error paths, and boundary cases. Include authorization, persistence, concurrency
 ordering when the target participates in them. Map each inventory item to existing or missing tests.
 
 Add missing characterization tests for supported behavior through existing surfaces before
-restructuring. Ground each case in a stated requirement or evidence of real behavior. Use the root
-Gherkin-comment requirements. Tests assert what the code currently does and should pass against
+restructuring. Ground each case in a stated requirement or evidence of real behavior. Tests assert what the code currently does and should pass against
 unrefactored production code; do not invent a failing new requirement or change production to make
 a characterization test pass. Investigate a failure as a mistaken expectation or a latent bug.
 
