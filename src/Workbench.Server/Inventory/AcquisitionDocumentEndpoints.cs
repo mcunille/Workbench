@@ -144,7 +144,6 @@ public sealed class DocumentUploadLimitsMiddleware(RequestDelegate next)
         }
         if (context.Request.ContentLength > AcquisitionDocumentEndpoints.MaximumRequestBytes)
         { await TooLarge(context); return; }
-        // Admission precedes antiforgery/form parsing and all request-body buffering.
         if (!Capacity.Wait(0))
         {
             await Results.Problem(statusCode: 503, title: "Document upload is busy. Retry the same request shortly.").ExecuteAsync(context);

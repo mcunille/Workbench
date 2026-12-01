@@ -85,8 +85,6 @@ public static class InventoryEndpoints
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            // The unique tenant/request index arbitrates competing saves. A failed INSERT's
-            // implicit transaction has ended; read the committed winner through the tenant filter.
             database.Entry(item).State = EntityState.Detached;
             existing = await database.Items.AsNoTracking().Include(row => row.CurrentPhoto).SingleOrDefaultAsync(
                 row => row.CreationRequestId == request.CreationRequestId, cancellationToken);
@@ -100,8 +98,6 @@ public static class InventoryEndpoints
     private static async Task<IResult> ReplayAsync(WorkbenchDbContext database, InventoryItem item,
         CreateItemRequest request, CancellationToken cancellationToken)
     {
-        // Read after the item: an edited item and its immutable snapshot commit atomically.
-        // Without a snapshot the fields read above are still the original creation payload.
         var original = await database.ItemCreationSnapshots.AsNoTracking()
             .SingleOrDefaultAsync(row => row.ItemId == item.Id, cancellationToken);
         var name = original is null ? item.Name : original.Name;
@@ -143,7 +139,6 @@ public static class InventoryEndpoints
             return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "The item changed. Review the current record before saving again.",
                 extensions: new Dictionary<string, object?> { ["code"] = "item_version_conflict" });
 
-        // The UPDATE holds its exclusive row lock until this detail has been read and committed.
         var saved = await database.Items.AsNoTracking().Include(row => row.CurrentPhoto).SingleAsync(row => row.Id == id, cancellationToken);
         var response = Detail(saved);
         await transaction.CommitAsync(cancellationToken);
@@ -172,8 +167,6 @@ public static class InventoryEndpoints
         query = archived ? query.Where(row => row.ArchivedAtUtc != null) : query.Where(row => row.ArchivedAtUtc == null);
         if (!string.IsNullOrEmpty(q))
         {
-            // Explicit collation keeps case/accent behavior independent of database defaults.
-            // Contains is translated as a parameterized literal substring, not user-supplied LIKE syntax.
             query = query.Where(row => EF.Functions.Collate(row.Name, "Latin1_General_100_CI_AS_SC").Contains(q) ||
                 (row.Notes != null && EF.Functions.Collate(row.Notes, "Latin1_General_100_CI_AS_SC").Contains(q)) ||
                 (row.StorageLocation != null && EF.Functions.Collate(row.StorageLocation, "Latin1_General_100_CI_AS_SC").Contains(q)));
@@ -185,7 +178,6 @@ public static class InventoryEndpoints
                 DateTimeStyles.None, out var timestamp) || timestamp.Offset != TimeSpan.Zero ||
                 !Guid.TryParseExact(parts[1], "N", out var id) || id == Guid.Empty)
                 return ApiProblemResults.InvalidRequest("Invalid collection cursor.");
-            // EF translates Guid.CompareTo to SQL comparisons, preserving SQL Server UUID order.
             query = query.Where(row => row.CreatedAtUtc > timestamp ||
                 (row.CreatedAtUtc == timestamp && row.Id.CompareTo(id) > 0));
         }

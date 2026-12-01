@@ -23,8 +23,6 @@ public sealed class ItemPhotoService(WorkbenchDbContext database, IBlobStore sto
             ?? throw new PhotoInputException(404, "Item not found.");
     }
 
-    // H1 inventory authority is authenticated tenant membership. Map it to a narrowly scoped
-    // attachment capability only after RequireItemAsync, without expanding generic endpoints.
     private AttachmentService Attachments() => new(database, store, actor with
     {
         Permissions = new HashSet<string> { AttachmentService.ReadPermission, AttachmentService.ManagePermission },
@@ -47,8 +45,6 @@ public sealed class ItemPhotoService(WorkbenchDbContext database, IBlobStore sto
         var acquired = false;
         try
         {
-            // A session lock serializes exact retries across replicas without holding an item row
-            // lock during I/O. Durable pending rows survive disconnects and can be resumed.
             await using (var command = new SqlCommand("""
                 DECLARE @result int;
                 EXEC @result=sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive',
@@ -183,7 +179,6 @@ public sealed class ItemPhotoService(WorkbenchDbContext database, IBlobStore sto
                 }
                 catch (Exception error) when (error is SqlException or InvalidOperationException)
                 {
-                    // Never return a connection carrying a session lock to the pool.
                     SqlConnection.ClearPool(connection);
                 }
             }

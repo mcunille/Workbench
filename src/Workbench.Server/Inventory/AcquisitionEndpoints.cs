@@ -30,7 +30,6 @@ public static partial class AcquisitionEndpoints
 
     private static async Task<ItemAcquisitionResponse?> ReadSavedAsync(Guid id, WorkbenchDbContext database, CancellationToken cancellationToken)
     {
-        // The caller's item lock keeps both versions stable through this joined read.
         var saved = await (from item in database.Items.AsNoTracking()
                            where item.Id == id
                            join link in database.AcquisitionItems.AsNoTracking().Include(row => row.Acquisition)
@@ -48,8 +47,6 @@ public static partial class AcquisitionEndpoints
     private static async Task<IResult> ReadAsync(Guid id, WorkbenchDbContext database, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Under locking READ COMMITTED, one join alone can observe a token before a concurrent
-        // context update. Acquire the same item-first lock as writers before reading either token.
         var item = await database.Items.FromSql($"SELECT * FROM [Inventory].[Items] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={id}")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (item is null) return Failure(0);

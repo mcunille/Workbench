@@ -110,7 +110,6 @@ public sealed class PhotoUploadLimitsMiddleware(RequestDelegate next)
             await next(context);
             return;
         }
-        // Reject missing CSRF headers before antiforgery can parse an unbounded multipart body.
         if (!context.Request.Headers.ContainsKey("X-CSRF-TOKEN"))
         {
             await Results.Problem(statusCode: 400, title: "Antiforgery validation failed.").ExecuteAsync(context);
@@ -124,7 +123,6 @@ public sealed class PhotoUploadLimitsMiddleware(RequestDelegate next)
         var limits = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
         if (limits is { IsReadOnly: false })
             limits.MaxRequestBodySize = ItemPhotoEndpoints.MaximumRequestBytes;
-        // Buffering remains memory-only below the hard total limit, including chunked requests.
         context.Request.EnableBuffering((int)ItemPhotoEndpoints.MaximumRequestBytes + 1, ItemPhotoEndpoints.MaximumRequestBytes);
         context.Features.Set<IFormFeature>(new FormFeature(context.Request, new FormOptions
         {

@@ -27,10 +27,12 @@ Current user workflows are owned by the [collection guide](collection.md). The f
 sections describe technical contracts and link their historical design rationale.
 
 Collection search applies a tenant-scoped literal phrase predicate to names, notes and locations
-before chronological pagination. Matching is case-insensitive and accent-sensitive with an explicit
-SQL collation; queries are trimmed and limited to 200 UTF-16 code units. The tenant/chronology index
-is retained; arbitrary substring queries can scan the tenant's candidates. Navigation state stays in
-authenticated application memory and resets on reload or authentication loss.
+before chronological pagination. An explicit SQL collation keeps matching case-insensitive and
+accent-sensitive across database defaults. EF binds search text as a literal substring and applies
+the cursor UUID comparison in SQL Server order. Queries are trimmed and limited to 200 UTF-16 code
+units. The tenant/chronology index is retained. Arbitrary substring queries can scan the tenant's
+candidates. Navigation state stays in authenticated application memory and resets on reload or
+authentication loss.
 
 Descriptive edits use a required version token and a restricted SQL command. Text, photograph,
 archive and restore transitions share the item rowversion; stale commands cannot overwrite a later
