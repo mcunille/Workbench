@@ -74,7 +74,6 @@ function SignedInApplication({
   useEffect(() => {
     if (!userMenuOpen) return;
     function dismiss(event: Event) {
-      // A confirmation dialog returns focus to its invoking profile action.
       if (event.target instanceof Element && event.target.closest('dialog')) return;
       if (event.target instanceof Node && !userMenu.current?.contains(event.target)) {
         setUserMenuOpen(false);
@@ -240,7 +239,6 @@ function SignedInApplication({
               </span>
               <Icon name="chevron" />
             </button>
-            {/* Keep the appearance subscription active while the disclosure is hidden. */}
             <div id="user-actions" className="user-actions" hidden={!userMenuOpen}>
               <div className="profile-heading">
                 <strong>{identity.tenantName}</strong>

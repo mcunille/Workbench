@@ -1,6 +1,5 @@
 import { useId, useRef } from 'react';
 
-/** Pass only the editor's business fields, never a request or authentication state. */
 export function RecoveryText({ label, text }: { label: string; text: string }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);

@@ -1,6 +1,5 @@
 import type { DraftCalculation } from '../api/purchaseOrders';
 
-/** Complete server-shaped calculation for fixtures without discounts or charges. */
 export function zeroAdjustmentCalculation(input: {
   lines: { id: string; gross: string | null }[];
   incompleteLineCount: number;

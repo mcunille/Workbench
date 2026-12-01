@@ -96,7 +96,6 @@
 .po-section-empty { color: var(--muted); font-size: .875rem; margin: 0; }
 .po-price-state { color: var(--muted); font-size: .8125rem; margin: -.25rem 0 0; }
 .po-price-field .floating-field input:focus::placeholder { color: var(--muted); opacity: .65; }
-/* Inline-size containment collapses this masked input in Chromium when its value becomes empty. */
 .po-price-field .floating-field { container-type: normal; }
 .po-precision-toggle { display: flex; align-items: center; gap: .5rem; min-height: 44px; color: var(--muted); font-size: .8125rem; }
 .po-precision-toggle input { width: 1rem; height: 1rem; min-height: 1rem; margin: 0; }
@@ -291,9 +290,7 @@
 .po-discount > legend, .po-charge > legend { padding: 0; margin-bottom: .75rem; font-weight: 500; }
 .po-adjustment-fields, .po-charge-primary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .po-charge-primary + .po-charge-primary { margin-top: 1rem; }
-/* Keep responsive labels aligned without containing the masked input itself. */
 .po-charge-primary > .po-price-field { container: text-field / inline-size; }
-/* Containing this pair discards the select's layout when the name appears in Chromium. */
 .po-charge-party .floating-field { container-type: normal; }
 .po-adjustment-fields .floating-field, .po-charge-primary .floating-field { margin-top: 0; }
 .po-charges { margin-top: 1.5rem; }

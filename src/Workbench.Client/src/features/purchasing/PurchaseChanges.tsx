@@ -4,7 +4,6 @@ import { formatQuantity, unitLabel } from './draftLine';
 import { formatReferencePrice } from './referencePrice';
 
 export interface PurchaseChangesProps {
-  /** Immutable baseline and proposed content; entries and charges are matched by ID. */
   before: DraftContent;
   after: DraftContent;
   beforeDate?: string | null;
@@ -38,7 +37,6 @@ const legacyLabels = {
 const numericFields = new Set(['quantity', 'price', 'indicativePrice', 'amount', 'value', 'unitPrice', 'pricePerQuantity', 'pricingQuantity']);
 const moneyFields = new Set(['price', 'indicativePrice', 'amount', 'unitPrice', 'pricePerQuantity']);
 
-// Normalize decimals as strings so large exact values never pass through floating point.
 function canonical(value: string | null | undefined, numeric = false): string | null {
   if (value == null || value === '') return null;
   if (!numeric || !/^\d+(\.\d+)?$/.test(value)) return value;

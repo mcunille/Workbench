@@ -34,7 +34,6 @@ export function AppearanceControl({
     try {
       localStorage.setItem('workbench.appearance', value);
     } catch {
-      /* Preference remains usable for this page. */
     }
   }
   if (variant === 'menu') return (

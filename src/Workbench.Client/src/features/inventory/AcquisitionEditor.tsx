@@ -236,7 +236,6 @@ export function AcquisitionEditor({
                       setEarlier(draft);
                       setDraft(fields(current.context.acquisition));
                       setBase(current.context);
-                      // Reviewing a resolved outcome is an explicit new attempt, never an automatic retry.
                       requestId.current = crypto.randomUUID();
                       setSubmitted(undefined);
                       setErrors({});

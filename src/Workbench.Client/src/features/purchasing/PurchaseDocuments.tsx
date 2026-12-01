@@ -69,7 +69,6 @@ export function PurchaseDocuments({ orderId, onAuthLost, onCurrent, onStateChang
     return value;
   }
   async function confirm(exact: Command): Promise<PurchaseDocumentList | undefined> {
-    // Once the command is confirmed, subsequent failures may retry reads only.
     setPhase('refresh');
     if (exact.kind === 'upload') setQueue(items => items.map(item => item.id === exact.key ? { ...item, saved: true, error: undefined } : item));
     setMessage(exact.kind === 'upload' ? 'File uploaded.' : exact.kind === 'rename' ? 'File label saved.' : exact.kind === 'dispose' ? 'Retained document disposal recorded.' : 'File removed.');

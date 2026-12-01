@@ -10,7 +10,7 @@ function discountText(discount: Discount | null | undefined, currency: string | 
 }
 function SafeLink({ value }: { value: string }) {
   let safe = false;
-  try { const url = new URL(value); safe = ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password; } catch { /* Retain invalid local text during comparison. */ }
+  try { const url = new URL(value); safe = ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password; } catch { }
   return safe ? <a href={value} target="_blank" rel="noopener noreferrer">{value}</a> : <span>{value}</span>;
 }
 export function DraftComparison({ heading, draft, state = 'Draft' }: { heading: string; draft: DraftContent; state?: string }) {

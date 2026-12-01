@@ -62,7 +62,6 @@ function OrderHistory({ id, onAuthLost }: { id: string; onAuthLost(): void }) {
   }
   useEffect(() => {
     active.current = true;
-    // The history panel is keyed by purchase and mounted only on demand.
     void load();
     return () => { active.current = false; };
     // oxlint-disable-next-line react/exhaustive-deps

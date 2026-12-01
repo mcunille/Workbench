@@ -3,7 +3,6 @@ import type { GemFilters, GemReferencePageResponse } from '../../api/gemReferenc
 export type LibraryFilters = Omit<GemFilters, 'cursor'>;
 type Snapshot = { draft: LibraryFilters; filters: LibraryFilters; page?: GemReferencePageResponse };
 
-// Private traversal state belongs to one mounted authenticated application.
 export class GemLibraryMemory {
   snapshot?: Snapshot;
   selected?: string;

@@ -6,7 +6,6 @@ type Snapshot = {
   page?: ItemPage;
 };
 
-// One private traversal lives only as long as its authenticated application owner.
 export class CollectionMemory {
   private readonly invalidationListeners = new Set<() => void>();
   private readonly photoListeners = new Set<

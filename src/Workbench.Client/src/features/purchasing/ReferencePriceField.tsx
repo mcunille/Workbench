@@ -31,7 +31,6 @@ export function ReferencePriceField({ id, index, value, onChange, disabled, erro
   });
   return <div className="po-field po-price-field">
     <FloatingField htmlFor={id} label={label}>
-      {/* Recreate the native input when its keyboard mode changes to avoid collapsed layout in Chromium. */}
       <input key={extra ? 'decimal' : 'cents'} ref={input} id={id} value={value ?? ''} disabled={disabled} required={required} placeholder="0.00"
         inputMode={extra ? 'decimal' : 'numeric'} aria-label={index === undefined ? label : `${label} ${index}`} aria-invalid={!!error}
         aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}

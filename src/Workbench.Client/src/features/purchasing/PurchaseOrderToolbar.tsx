@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-/** Shared top-of-page transition for purchase editing, review and ordered records. */
 export function PurchaseOrderToolbar({ children, className = '' }: { children: ReactNode; className?: string }) {
   const marker = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
