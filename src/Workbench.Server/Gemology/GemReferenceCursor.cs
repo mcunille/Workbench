@@ -13,7 +13,6 @@ internal static class GemReferenceCursor
     internal static string Encode(GemReferencePosition position, GemReferenceSearch search) => Encode(position, search, null);
     internal static string EncodeEffective(GemReferencePosition position, GemReferenceSearch search, bool includeArchived) => Encode(position, search, includeArchived);
 
-    // v1 stays unchanged for shared admin reads; v2 binds effective origin and archive context.
     private static string Encode(GemReferencePosition position, GemReferenceSearch search, bool? includeArchived)
     {
         using var stream = new MemoryStream();

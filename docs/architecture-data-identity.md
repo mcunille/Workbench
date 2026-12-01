@@ -95,7 +95,8 @@ accounts and hashed sessions have no tenant column or tenant-data context. The d
 `/api/beta/service-admin/auth` routes; each route selects only its own authority, even when a browser
 carries both cookies or accounts share an email. Admin requests cannot construct tenant context,
 request actor or `WorkbenchDbContext`. Namespaced admin identity claims also keep antiforgery
-authority independent. There is no catalog editor or publishing workflow in this increment.
+authority independent. The [curation architecture](architecture-gem-reference.md) describes
+the shared catalog editor and publication workflow.
 
 Every authenticated admin request resolves current enabled state, security version, revocation
 and expiry through restricted SQL procedures using the existing web principal. Operator-only
@@ -103,6 +104,8 @@ provision, disable, password reset and session revoke commands are exposed throu
 CLI, with protected file inputs. The web and worker receive no maintenance authority or operator
 credential, and none of these roles receives direct account/session table access. Account changes
 and issuance serialize so stale password verification cannot issue new authority after revocation.
+Compatible older hashes can authenticate. Credential replacement and hash upgrades require an
+audited operator reset because the web principal has no password-write authority.
 
 Mandatory restore sanitation deletes all admin sessions and increments every account security
 version in the same transaction as tenant invalidation, key deletion, audit and restore-marker

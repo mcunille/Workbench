@@ -20,8 +20,6 @@ public sealed class GemReferenceEffectiveReadService(WorkbenchDbContext database
         var sqlTransaction = (SqlTransaction)transaction.GetDbTransaction();
         await LockAsync(connection, sqlTransaction, tenantId, "Shared", ct);
         var snapshot = await ReadSnapshotAsync(connection, sqlTransaction, tenantId, ct);
-        // Project once, then delegate literal matching and name/uniqueidentifier ordering to SQL.
-        // The scalar candidate payload excludes sources and is catalog-sized; the returned page is bounded.
         var candidates = JsonSerializer.Serialize(snapshot.Where(entry => !entry.Retirement.IsRetired &&
             (includeArchived || !entry.IsArchived)).Select(entry => new
             { entry.Id, entry.Origin, entry.CommonName, entry.MaterialKind, entry.Group, entry.Species, entry.Variety, entry.Aliases }), GemReferenceCurationSql.Json);
@@ -80,7 +78,6 @@ public sealed class GemReferenceEffectiveReadService(WorkbenchDbContext database
             matches.SingleOrDefault(entry => entry.Origin == origin);
     }
 
-    // Reads and writes use the same current-source snapshot under publication and tenant locks.
     internal static async Task<IReadOnlyList<GemReferenceDetailResponse>> ReadSnapshotAsync(SqlConnection connection,
         SqlTransaction transaction, Guid tenantId, CancellationToken ct)
     {
