@@ -33,8 +33,6 @@ internal static partial class SupplierReconciliationQueries
             Snapshot snapshot;
             await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
             {
-                // Resolve time and identity ceilings only after earlier tenant writers have committed.
-                // Shared uses the same resource and principal as every Accounting writer.
                 await using (var command = new SqlCommand("""
                 DECLARE @result int,@resource nvarchar(255)=N'Accounting:'+CONVERT(nvarchar(36),@tenant);
                 EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=10000;
@@ -60,7 +58,6 @@ internal static partial class SupplierReconciliationQueries
                 snapshot = await Snapshot.Load(db, filter, ct);
                 await tx.CommitAsync(ct);
             }
-            // Only capture needs writer coordination. Indexing and response processing use immutable evidence.
             ct.ThrowIfCancellationRequested();
             snapshot.IndexEvidence();
             return await read(snapshot);
@@ -126,7 +123,6 @@ internal static partial class SupplierReconciliationQueries
             }
             catch (InvalidOperationException e) when (e.InnerException is OperationCanceledException)
             {
-                // Array sorting wraps comparer exceptions; retain request cancellation semantics.
                 cancellation.ThrowIfCancellationRequested();
                 throw;
             }
@@ -188,7 +184,6 @@ internal static partial class SupplierReconciliationQueries
                 var m = Evidence(movementsById, a.MovementId).Where(Visible).SingleOrDefault();
                 if (m is not null && items.TryGetValue(m.ItemId, out var item) && Filter.Matches(item)) Get(a.AccountId, item.Currency, a.AccountPurpose).Missing++;
             }
-            // Account totals alone cannot conceal offsetting source/item corruption.
             foreach (var effects in Observe(Observe(moves).GroupBy(m => (m.SourceEventId, m.ItemId))))
             {
                 if (!items.TryGetValue(effects.Key.ItemId, out var item) || !Filter.Matches(item)) continue;

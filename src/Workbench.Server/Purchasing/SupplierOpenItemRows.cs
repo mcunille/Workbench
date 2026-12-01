@@ -95,7 +95,6 @@ public sealed class SupplierFinancialReceipt
     public DateTimeOffset RecordedAtUtc { get; set; }
 }
 
-// Coordination records are intentionally separate from immutable monetary evidence.
 public sealed class SupplierItemVersion
 {
     public Guid TenantId { get; set; }

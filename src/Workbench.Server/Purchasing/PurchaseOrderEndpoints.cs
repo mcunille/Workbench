@@ -80,7 +80,6 @@ public static class PurchaseOrderEndpoints
         if (row is null) return Problem(404, "purchase_not_found", "Purchase not found.");
         var draft = amendment ? input is null ? null : DraftOrderInput.Normalize(input) : Content(row);
         reason = reason?.Trim();
-        // Successful commitment retries validate their original snapshot, not a later amendment.
         if (!amendment && row.State == "Ordered")
         {
             var original = await Revisions(database, id).SingleAsync(r => r.Revision == 1, cancellationToken);

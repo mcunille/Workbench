@@ -33,8 +33,6 @@ internal static partial class SupplierReconciliationQueries
                 Evidence(controlsByItem, item.Id).Any(c => c.AccountId == a.AccountId && c.AccountVersion == a.AccountVersion && c.AccountPurpose == a.AccountPurpose);
         }
 
-        // Prove complete source/item effects, not one-to-one gross payment movements.
-        // Inverse effects retain exact historical line ownership through Accounting correction links.
         private bool ValidMovement(SupplierItemMovement m, SupplierOpenItem item)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -50,7 +48,6 @@ internal static partial class SupplierReconciliationQueries
             if (Observe(attrs).Any(a => !ExactAttribution(a, m, item)) || attrs.Length > 1) return false;
             if (source.SourceKind == "SupplierPayment" && source.EventKind == "Payment")
             {
-                // SupplierPaymentControl validates all original payment movements and exact debt ordinals.
                 return Evidence(controlsByItem, source.SourceId).Any() &&
                     (m.EventKind == "Open" && m.ItemId == source.SourceId || m.EventKind == "Apply" && Evidence(applicationsByGroup, m.GroupId).Any(a =>
                         a.GroupId == m.GroupId && a.FundingItemId == source.SourceId && (a.FundingItemId == m.ItemId || a.DebtItemId == m.ItemId) && -a.Amount == m.Amount));
