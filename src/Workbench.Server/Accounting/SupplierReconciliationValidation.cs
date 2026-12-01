@@ -25,7 +25,8 @@ internal static partial class SupplierReconciliationQueries
         }
         private bool ExactAttribution(SupplierControlAttribution a, SupplierItemMovement m, SupplierOpenItem item)
         {
-            if (a.GroupId != m.GroupId || !Journals.TryGetValue(a.JournalId, out var journal) || journal.SourceEventId != m.SourceEventId ||
+            if (decimal.Round(a.Amount, Scale) != a.Amount || a.GroupId != m.GroupId ||
+                !Journals.TryGetValue(a.JournalId, out var journal) || journal.SourceEventId != m.SourceEventId ||
                 journal.PostingDate != m.PostingDate || journal.Currency != item.Currency || journal.RecordedAtUtc != Groups[m.GroupId].RecordedAtUtc ||
                 m.RecordedAtUtc != Groups[m.GroupId].RecordedAtUtc) return false;
             return Evidence(linesByOrdinal, (a.JournalId, a.Ordinal)).Any(l => l.AccountId == a.AccountId &&
@@ -42,7 +43,7 @@ internal static partial class SupplierReconciliationQueries
 
         private bool ValidateMovement(SupplierItemMovement m, SupplierOpenItem item)
         {
-            if (!ValidSource(item) || !Sources.TryGetValue(m.SourceEventId, out var source) ||
+            if (decimal.Round(m.Amount, Scale) != m.Amount || !ValidSource(item) || !Sources.TryGetValue(m.SourceEventId, out var source) ||
                 source.PostingDate != m.PostingDate || source.RecordedAtUtc != Groups[m.GroupId].RecordedAtUtc || m.RecordedAtUtc != source.RecordedAtUtc) return false;
             var attrs = Evidence(attributionsByMovement, m.Id).ToArray();
             if (Observe(attrs).Any(a => !ExactAttribution(a, m, item)) || attrs.Length > 1) return false;

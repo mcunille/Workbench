@@ -40,6 +40,32 @@ internal static partial class SupplierReconciliationQueries
         private ILookup<Guid, JournalLineRow> linesByJournal { get; set; } = null!;
         private HashSet<Guid> releaseOwners { get; set; } = [];
 
+        internal Guid? SupplierReplacementJournal(JournalCorrectionGroup inverse,
+            ILookup<(string SourceKind, Guid SourceId), JournalEntry> journalsBySource)
+        {
+            if (!Sources.TryGetValue(inverse.OriginalSourceEventId, out var original)) return null;
+            if (original.SourceKind == "SupplierPayment" && original.EventKind == "Payment")
+            {
+                var payment = Evidence(PaymentCorrectionsByOriginal, original.SourceId).SingleOrDefault();
+                if (payment?.ReplacementPaymentId is not { } replacement || payment.RecordedAtUtc != inverse.RecordedAtUtc) return null;
+                return Evidence(journalsBySource, (original.SourceKind, replacement))
+                    .Where(journal => journal.RecordedAtUtc == payment.RecordedAtUtc && Sources[journal.SourceEventId].EventKind == "Payment")
+                    .Select(journal => (Guid?)journal.Id).SingleOrDefault();
+            }
+            if (original.SourceKind is not ("SupplierRefund" or "SupplierRefundRepayment")) return null;
+
+            return Evidence(CorrectionsByOriginal, (original.SourceKind, original.SourceId, original.SourceRevision))
+                .Where(owner => owner.RecordedAtUtc == inverse.RecordedAtUtc && owner.ReplacementSourceId.HasValue &&
+                    Evidence(membersByCorrection, owner.Id).Any(member => member.Kind == "ReverseSource" &&
+                        member.EntityId == original.SourceId && member.JournalId == inverse.ReversalJournalId))
+                .SelectMany(owner => Evidence(membersByCorrection, owner.Id).Where(member =>
+                    member.Kind == "Replacement" && member.EntityId == owner.ReplacementSourceId &&
+                    member.JournalId.HasValue && Journals.TryGetValue(member.JournalId.Value, out var journal) &&
+                    Sources.TryGetValue(journal.SourceEventId, out var successor) && successor.SourceKind == owner.SourceKind &&
+                    successor.SourceId == owner.ReplacementSourceId && successor.SourceRevision == owner.ReplacementSourceRevisionId))
+                .Select(member => member.JournalId).SingleOrDefault();
+        }
+
         private void IndexFinancialSources()
         {
             CreditsById = Index(credits, row => row.Id);

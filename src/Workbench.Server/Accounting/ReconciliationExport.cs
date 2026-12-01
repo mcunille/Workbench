@@ -19,10 +19,18 @@ internal static class ReconciliationExport
 
         return Run(http, db, protection, "reconciliation-export", snapshot =>
         {
-            var report = BuildReport(snapshot);
-            return Task.FromResult(Results.Stream(
-                stream => JsonSerializer.SerializeAsync(stream, report, json.Value.SerializerOptions, ct),
-                "application/json; charset=utf-8", "accounting-reconciliation.json"));
+            try
+            {
+                var report = BuildReport(snapshot);
+                ct.ThrowIfCancellationRequested();
+                return Task.FromResult(Results.Stream(
+                    stream => JsonSerializer.SerializeAsync(stream, report, json.Value.SerializerOptions, ct),
+                    "application/json; charset=utf-8", "accounting-reconciliation.json"));
+            }
+            catch (InvalidOperationException error) when (error.InnerException is OperationCanceledException && ct.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(ct);
+            }
         }, ct);
     }
 
@@ -32,12 +40,13 @@ internal static class ReconciliationExport
         var lines = snapshot.Observe(snapshot.Lines).Where(line => snapshot.Visible(snapshot.Journals[line.JournalId]))
             .ToLookup(line => line.JournalId);
         var balances = new Dictionary<Guid, (BigInteger Debit, BigInteger Credit)>();
-        var journals = snapshot.Observe(snapshot.Journals.Values).Where(snapshot.Visible)
-            .OrderBy(j => j.PostingDate).ThenBy(j => j.Sequence)
+        var journals = snapshot.Observe(snapshot.Observe(snapshot.Journals.Values).Where(snapshot.Visible)
+            .OrderBy(j => j.PostingDate, snapshot.CancellationComparer<DateOnly>()).ThenBy(j => j.Sequence))
             .Select(journal =>
             {
                 var source = snapshot.Sources[journal.SourceEventId];
-                var journalLines = snapshot.Observe(lines[journal.Id]).OrderBy(line => line.Ordinal).Select(line =>
+                var journalLines = snapshot.Observe(snapshot.Observe(lines[journal.Id])
+                    .OrderBy(line => line.Ordinal, snapshot.CancellationComparer<int>())).Select(line =>
                 {
                     var debit = Units(line.Debit);
                     var credit = Units(line.Credit);
@@ -50,17 +59,26 @@ internal static class ReconciliationExport
                     source.SourceId, source.SourceRevision, source.EventKind, journal.Currency, journal.Scale,
                     journal.PostingDate, journal.RecordedAtUtc, journalLines);
             }).ToArray();
-        var trialBalance = snapshot.Observe(balances).OrderBy(pair => pair.Key).Select(pair =>
+        var trialBalance = snapshot.Observe(snapshot.Observe(balances)
+            .OrderBy(pair => pair.Key, snapshot.CancellationComparer<Guid>())).Select(pair =>
             new ReconciliationExportAccount(pair.Key, Money(pair.Value.Debit, scale), Money(pair.Value.Credit, scale),
                 Money(pair.Value.Debit - pair.Value.Credit, scale))).ToArray();
         var totals = snapshot.Observe(balances.Values).Aggregate((Debit: BigInteger.Zero, Credit: BigInteger.Zero),
             (total, account) => (total.Debit + account.Debit, total.Credit + account.Credit));
 
         var visibleJournalIds = snapshot.Observe(journals).Select(j => j.Id).ToHashSet();
-        var corrections = snapshot.Observe(snapshot.Corrections).Where(group => visibleJournalIds.Contains(group.ReversalJournalId))
-            .OrderBy(group => group.Id).Select(group => new ReconciliationExportCorrection(group.Id, group.OriginalJournalId,
-                group.ReversalJournalId, group.ReplacementJournalId is { } replacement && visibleJournalIds.Contains(replacement)
-                    ? replacement : null)).ToArray();
+        var journalsBySource = snapshot.Observe(snapshot.Journals.Values).ToLookup(journal =>
+        {
+            var source = snapshot.Sources[journal.SourceEventId];
+            return (source.SourceKind, source.SourceId);
+        });
+        var corrections = snapshot.Observe(snapshot.Observe(snapshot.Corrections).Where(group => visibleJournalIds.Contains(group.ReversalJournalId))
+            .OrderBy(group => group.Id, snapshot.CancellationComparer<Guid>())).Select(group =>
+            {
+                var replacement = group.ReplacementJournalId ?? snapshot.SupplierReplacementJournal(group, journalsBySource);
+                return new ReconciliationExportCorrection(group.Id, group.OriginalJournalId, group.ReversalJournalId,
+                    replacement is { } id && visibleJournalIds.Contains(id) ? id : null);
+            }).ToArray();
 
         var unresolvedLines = new List<(Guid JournalId, int Ordinal)>();
         var controls = snapshot.Reconcile(unresolvedLines).OrderBy(row => row.AccountId).ThenBy(row => row.Currency, StringComparer.Ordinal)
@@ -78,12 +96,13 @@ internal static class ReconciliationExport
         var itemIds = snapshot.Observe(visibleMovements).Select(move => move.ItemId).ToHashSet();
         var visibleItems = snapshot.Observe(snapshot.Items).Where(item => itemIds.Contains(item.Id)).ToDictionary(item => item.Id);
         var controlsByItem = snapshot.Observe(snapshot.Controls).ToLookup(control => control.ItemId);
-        var items = snapshot.Observe(visibleItems.Values).OrderBy(item => item.Id).Select(item =>
+        var items = snapshot.Observe(snapshot.Observe(visibleItems.Values)
+            .OrderBy(item => item.Id, snapshot.CancellationComparer<Guid>())).Select(item =>
             new ReconciliationExportSupplierItem(item.Id, item.Kind, item.Currency, item.SupplierId, item.PurchaseOrderId,
                 item.BillId, item.SourceKind, item.SourceId, item.SourceRevisionId,
                 controlsByItem[item.Id].Select(control => control.AccountId).Distinct().Order().ToArray())).ToArray();
-        var movements = snapshot.Observe(visibleMovements).OrderBy(move => move.PostingDate)
-            .ThenBy(move => snapshot.Groups[move.GroupId].Sequence).ThenBy(move => move.Id)
+        var movements = snapshot.Observe(snapshot.Observe(visibleMovements).OrderBy(move => move.PostingDate, snapshot.CancellationComparer<DateOnly>())
+            .ThenBy(move => snapshot.Groups[move.GroupId].Sequence).ThenBy(move => move.Id))
             .Select(move =>
             {
                 var group = snapshot.Groups[move.GroupId];
@@ -92,11 +111,13 @@ internal static class ReconciliationExport
                     visibleItems.TryGetValue(move.ItemId, out var item) && snapshot.ValidMovement(move, item));
             }).ToArray();
         var movementIds = snapshot.Observe(movements).Select(move => move.Id).ToHashSet();
-        var attributions = snapshot.Observe(snapshot.Attributions)
+        var attributions = snapshot.Observe(snapshot.Observe(snapshot.Attributions)
             .Where(row => movementIds.Contains(row.MovementId) || journalIds.Contains(row.JournalId))
-            .OrderBy(row => row.Id).Select(row => new ReconciliationExportAttribution(row.Id, row.MovementId,
-                row.JournalId, row.Ordinal, row.AccountId, Money(Units(row.Amount), snapshot.Scale))).ToArray();
-        var unresolved = snapshot.Observe(unresolvedLines).OrderBy(line => line.JournalId).ThenBy(line => line.Ordinal)
+            .OrderBy(row => row.Id, snapshot.CancellationComparer<Guid>())).Select(row =>
+                new ReconciliationExportAttribution(row.Id, row.GroupId, row.MovementId, row.JournalId, row.Ordinal,
+                    row.AccountId, row.AccountVersion, Money(Units(row.Amount), snapshot.Scale))).ToArray();
+        var unresolved = snapshot.Observe(snapshot.Observe(unresolvedLines)
+            .OrderBy(line => line.JournalId, snapshot.CancellationComparer<Guid>()).ThenBy(line => line.Ordinal))
             .Select(line => new ReconciliationExportLineReference(line.JournalId, line.Ordinal)).ToArray();
         return new(items, movements, attributions, unresolved);
     }

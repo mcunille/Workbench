@@ -32,10 +32,12 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
     internal static async Task<Scenario> CreateAsync(SqlServerFixture server, string? name, Scenario? preparedBase = null)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        await using var context = preparedBase is null
+        var creditContext = name == "exportVolume" ? await SupplierCreditTestContext.OpenAsync(server) : null;
+        await using var context = creditContext?.Payments ?? (preparedBase is null
             ? await SupplierCorrectionFixture.OpenAsync(server)
-            : await SupplierPaymentTestContext.RestoreAsync(await server.RestoreTemplateAsync(preparedBase.Database), preparedBase.Context);
-        var data = name is null ? new JsonObject() : await SeedAsync(context, name);
+            : await SupplierPaymentTestContext.RestoreAsync(await server.RestoreTemplateAsync(preparedBase.Database), preparedBase.Context));
+        var data = creditContext is not null ? await SeedExportVolumeAsync(creditContext)
+            : name is null ? new JsonObject() : await SeedAsync(context, name);
         var recognition = context.Bills.Recognition;
         var state = new SupplierContextState(context.Allocation.Journal.ConfigurationVersion,
             recognition.PurchaseOrderId, recognition.SupplierId, recognition.PurchaseOrderVersion,
@@ -48,6 +50,25 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
         var label = name is null ? "supplier base" : $"supplier history '{name}'";
         Console.WriteLine($"Prepared {label} in {clock.Elapsed.TotalSeconds:F3}s; startup remains included in process and gate wall time.");
         return new(database, state, data.ToJsonString());
+    }
+
+    private static async Task<JsonObject> SeedExportVolumeAsync(SupplierCreditTestContext context)
+    {
+        await context.EnableCashCorrectionsAsync();
+        var clearing = await context.PrepareRefundClearingAsync();
+        var repayment = await context.RepaymentAsync([(clearing.Clearing, "3")]);
+        var originalId = Guid.Parse(repayment["sourceId"]!.GetValue<string>());
+        var replacement = await context.RepaymentCommandAsync([(clearing.Clearing, "2")], "2026-09-22");
+        var correction = await context.CorrectionCommandAsync("RefundRepayment", originalId, replacement, "2026-09-22");
+        await context.CaptureCashCorrectionPlanAsync("RefundRepayment", correction);
+        await context.CorrectAsync("RefundRepayment", correction);
+        for (var index = 0; index < 50; index++)
+            await context.Payments.RecordAsync(await context.Payments.CommandAsync("1", "2026-09-19"));
+        return new JsonObject
+        {
+            ["originalRepayment"] = originalId.ToString(),
+            ["replacementRepayment"] = replacement["cashSourceId"]!.DeepClone()
+        };
     }
 
     private static async Task<JsonObject> SeedAsync(SupplierPaymentTestContext context, string name)
@@ -254,7 +275,9 @@ public sealed class SupplierParticipantScenarios(SqlServerFixture server) : Supp
 public sealed class SupplierReconciliationScenarios(SqlServerFixture server) : SupplierScenarioFixture(server,
     "mixed", "compensation", "equalLines", "sourcesFalse", "sourcesTrue");
 
-public sealed class ReconciliationExportScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "exportCutoffs");
+public sealed class ReconciliationExportScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "exportCutoffs", "mixed");
+public sealed class ReconciliationExportRaceScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "exportCutoffs");
+public sealed class ReconciliationExportVolumeScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "exportVolume");
 
 public sealed class SupplierRecoveryScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "recovery");
 

@@ -51,6 +51,7 @@ internal static partial class SupplierReconciliationQueries
         internal ILookup<Guid, SupplierApplicationReversal> ReversalsById { get; private set; } = null!;
         private ILookup<Guid, SupplierApplicationReversal> reversalsByGroup = null!;
         internal ILookup<Guid, SupplierPaymentCorrection> PaymentCorrectionsByGroup { get; private set; } = null!;
+        internal ILookup<Guid, SupplierPaymentCorrection> PaymentCorrectionsByOriginal { get; private set; } = null!;
         internal ILookup<Guid, JournalCorrectionGroup> CorrectionsByReversalSource { get; private set; } = null!;
         private ILookup<Guid, RecognitionSideEvent> recognitionById = null!;
         private ILookup<Guid, RecognitionUnit> recognitionUnitsById = null!;
@@ -67,6 +68,16 @@ internal static partial class SupplierReconciliationQueries
                 cancellation.ThrowIfCancellationRequested();
                 yield return row;
             }
+        }
+
+        internal IComparer<T> CancellationComparer<T>(IComparer<T>? order = null)
+        {
+            order ??= Comparer<T>.Default;
+            return Comparer<T>.Create((left, right) =>
+            {
+                cancellation.ThrowIfCancellationRequested();
+                return order.Compare(left, right);
+            });
         }
 
         internal IEnumerable<T> Evidence<TKey, T>(ILookup<TKey, T> index, TKey key) => Observe(index[key]);
@@ -91,6 +102,7 @@ internal static partial class SupplierReconciliationQueries
             ReversalsById = Index(Reversals, r => r.Id);
             reversalsByGroup = Index(Reversals, r => r.GroupId);
             PaymentCorrectionsByGroup = Index(PaymentCorrections, p => p.GroupId);
+            PaymentCorrectionsByOriginal = Index(PaymentCorrections, p => p.OriginalPaymentId);
             CorrectionsByReversalSource = Index(Corrections, c => c.ReversalSourceEventId);
             recognitionById = Index(Recognition, r => r.Id);
             recognitionUnitsById = Index(RecognitionUnits, u => u.Id);

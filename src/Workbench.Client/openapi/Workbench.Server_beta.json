@@ -11385,15 +11385,21 @@
       "ReconciliationExportAttribution": {
         "required": [
           "id",
+          "groupId",
           "movementId",
           "journalId",
           "ordinal",
           "accountId",
+          "accountVersion",
           "amount"
         ],
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
             "type": "string",
             "format": "uuid"
           },
@@ -11414,6 +11420,10 @@
             "format": "int32"
           },
           "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountVersion": {
             "type": "string",
             "format": "uuid"
           },

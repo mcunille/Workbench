@@ -1,5 +1,9 @@
 # BK-09 reconciliation readback and report export
 
+**Status: Implemented (readback).** SQL-backed focused verification and preview exercise cover
+the beta export. The full server verification gate remains outstanding. Production period close
+depends on BK-10 cutover and BK-11 statement reconciliation.
+
 The [PO-07 prerequisites](2026-09-20-po-07-deposits-and-payments.md#prerequisite-user-stories)
 split BK-09 into core readback and release close. BK-02 and BK-03 already supply journal and trial
 balance reads and the period-lock primitive. BK-06 and BK-08 supply supplier control reconciliation
@@ -35,9 +39,9 @@ The file contains the following sections:
 Compute the trial balance from the captured journal lines using exact arithmetic. Reuse the
 existing supplier reconciliation validator for amounts and discrepancies. Advances and supplier
 credit receivables match trial-balance debit-minus-credit. Negate AP and refund clearing control
-amounts for the same comparison. Emit exact decimal strings at the applicable scale and order
-supplier evidence by stable keys. Source IDs support further investigation in the authorized
-read APIs. Private source payloads and supporting documents belong to the
+amounts for the same comparison. Emit exact decimal strings at the applicable scale and retain
+extra stored precision in discrepant evidence. Order supplier evidence by stable keys. Source IDs
+support further investigation in the authorized read APIs. Private source payloads and supporting documents belong to the
 [portable export design](https://github.com/mcunille/Workbench/issues/144).
 
 Measure capture, lock hold time, allocation and encoding separately using representative

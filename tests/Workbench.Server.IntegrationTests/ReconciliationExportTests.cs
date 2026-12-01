@@ -82,6 +82,90 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
     }
 
     [Fact]
+    public async Task LinksPersistedSupplierPaymentReplacementOnlyWhenBothCutoffsIncludeIt()
+    {
+        // GIVEN a payment corrected with a replacement posted by the supplier command.
+        await using var scenario = await scenarios.OpenAsync("mixed");
+        var context = scenario.Context;
+        var original = await context.Bills.ScalarAsync<Guid>("""
+            SELECT j.Id FROM Accounting.JournalEntries j JOIN Accounting.SourceEvents s ON s.Id=j.SourceEventId
+            JOIN Purchasing.SupplierPaymentCorrections c ON c.OriginalPaymentId=s.SourceId
+            WHERE s.SourceKind='SupplierPayment' AND s.EventKind='Payment'
+            """);
+        var replacement = await context.Bills.ScalarAsync<Guid>("""
+            SELECT j.Id FROM Accounting.JournalEntries j JOIN Accounting.SourceEvents s ON s.Id=j.SourceEventId
+            JOIN Purchasing.SupplierPaymentCorrections c ON c.ReplacementPaymentId=s.SourceId
+            WHERE s.SourceKind='SupplierPayment' AND s.EventKind='Payment'
+            """);
+        using var client = context.Allocation.Journal.Application.CreateClient();
+        await LoginAsync(client, AuthTestApplication.AdminEmail);
+
+        // WHEN either cutoff excludes the correction THEN the original has no correction link.
+        var recorded = Uri.EscapeDataString(scenario.Data["before"]!.GetValue<string>());
+        using var byRecordedTime = await Download(client, $"?recordedThrough={recorded}");
+        using var byPostingDate = await Download(client, "?postingThrough=2026-09-19");
+        foreach (var earlier in new[] { byRecordedTime, byPostingDate })
+            Assert.DoesNotContain(earlier.RootElement.GetProperty("corrections").EnumerateArray(),
+                row => row.GetProperty("originalJournalId").GetGuid() == original);
+
+        // THEN the current attachment names the replacement journal already present in the file.
+        using var current = await Download(client, "");
+        var correction = Assert.Single(current.RootElement.GetProperty("corrections").EnumerateArray(),
+            row => row.GetProperty("originalJournalId").GetGuid() == original);
+        Assert.Equal(replacement, correction.GetProperty("replacementJournalId").GetGuid());
+        Assert.Contains(current.RootElement.GetProperty("journals").EnumerateArray(),
+            row => row.GetProperty("id").GetGuid() == replacement);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidSupplierEvidenceRetainsTheStoredValues(bool invalidPrecision)
+    {
+        // GIVEN a stored advance whose amount or attribution binding is inconsistent with its journal.
+        await using var scenario = await scenarios.OpenAsync("exportCutoffs");
+        var context = scenario.Context;
+        var movement = await context.Bills.ScalarAsync<Guid>("""
+            SELECT m.Id FROM Purchasing.SupplierItemMovements m JOIN Purchasing.SupplierOpenItems i
+                ON i.TenantId=m.TenantId AND i.Id=m.ItemId WHERE i.Kind='Advance' AND m.EventKind='Open'
+            """);
+        var attribution = await context.Bills.ScalarAsync<Guid>(
+            $"SELECT Id FROM Purchasing.SupplierControlAttributions WHERE MovementId='{movement}'");
+        var group = await context.Bills.ScalarAsync<Guid>("SELECT TOP (1) Id FROM Purchasing.SupplierFinancialGroups ORDER BY Sequence DESC");
+        var version = Guid.NewGuid();
+        if (invalidPrecision)
+            await context.Bills.AdminAsync($"""
+                UPDATE Purchasing.SupplierItemMovements SET Amount=100.0012 WHERE Id='{movement}';
+                UPDATE Purchasing.SupplierControlAttributions SET Amount=100.0012 WHERE Id='{attribution}';
+                """);
+        else
+            await context.Bills.AdminAsync($"""
+                UPDATE Purchasing.SupplierControlAttributions SET GroupId='{group}',AccountVersion='{version}' WHERE Id='{attribution}';
+                """);
+        using var client = context.Allocation.Journal.Application.CreateClient();
+        await LoginAsync(client, AuthTestApplication.AdminEmail);
+
+        // WHEN exporting THEN the discrepancy keeps the stored amount and identifiers.
+        using var file = await Download(client, "");
+        Assert.False(file.RootElement.GetProperty("supplierReconciliationComplete").GetBoolean());
+        var evidence = file.RootElement.GetProperty("supplierEvidence");
+        var storedMovement = Assert.Single(evidence.GetProperty("movements").EnumerateArray(), row => row.GetProperty("id").GetGuid() == movement);
+        Assert.False(storedMovement.GetProperty("hasValidEvidence").GetBoolean());
+        var storedAttribution = Assert.Single(evidence.GetProperty("attributions").EnumerateArray(), row => row.GetProperty("id").GetGuid() == attribution);
+        if (invalidPrecision)
+        {
+            Assert.Equal("100.0012", storedMovement.GetProperty("amount").GetString());
+            Assert.Equal("100.0012", storedAttribution.GetProperty("amount").GetString());
+        }
+        else
+        {
+            Assert.NotEqual(storedMovement.GetProperty("groupId").GetGuid(), group);
+            Assert.Equal(group, storedAttribution.GetProperty("groupId").GetGuid());
+            Assert.Equal(version, storedAttribution.GetProperty("accountVersion").GetGuid());
+        }
+    }
+
+    [Fact]
     public async Task DownloadRequiresReportAndExportAuthorityAndStaysInTheRequestingTenant()
     {
         // GIVEN one tenant with supplier activity and a separate authorized tenant with no activity.
@@ -133,46 +217,6 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
     }
 
     [Fact]
-    public async Task CaptureWaitsForASupplierPostingAndIncludesItsJournalAndMovementsTogether()
-    {
-        // GIVEN an exclusive barrier and a real supplier payment queued behind it.
-        await using var scenario = await scenarios.OpenAsync("exportCutoffs");
-        var context = scenario.Context;
-        var journal = context.Allocation.Journal;
-        var command = await context.CommandAsync("25");
-        using var client = journal.Application.CreateClient();
-        await LoginAsync(client, AuthTestApplication.AdminEmail);
-        await using var gate = await JournalConcurrencyTests.AccountingLockGate.OpenAsync(journal.Application.AdminConnectionString);
-        var posting = context.RecordAsync(command);
-        Task<JsonDocument>? download = null;
-        try
-        {
-            await gate.WaitForBlockedAsync(journal.Connection);
-            // WHEN an HTTP export queues behind the same lock THEN its SQL request waits for capture.
-            download = Download(client, "");
-            await using var admin = new SqlConnection(journal.Application.AdminConnectionString);
-            await admin.OpenAsync();
-            await using var probe = new SqlCommand("""
-                SELECT COUNT(*) FROM sys.dm_tran_locks
-                WHERE resource_database_id=DB_ID() AND resource_type='APPLICATION'
-                    AND request_status='WAIT' AND request_session_id<>@writer
-                """, admin);
-            probe.Parameters.AddWithValue("@writer", journal.Connection.ServerProcessId);
-            await JournalReportEndpointTests.WaitForSqlStateAsync(async () => (int)(await probe.ExecuteScalarAsync())! > 0);
-            Assert.False(download.IsCompleted);
-        }
-        finally
-        {
-            await gate.ReleaseAsync();
-            await posting;
-        }
-
-        // THEN the committed payment appears across the whole attachment.
-        using var after = await download!;
-        Assert.Equal((25m, 50m), Reconstruct(after.RootElement));
-    }
-
-    [Fact]
     public async Task MissingAttributionPreservesJournalAndMovementIdentitiesForInvestigation()
     {
         // GIVEN a recorded advance whose control attribution is missing.
@@ -202,7 +246,7 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
             row => row.GetProperty("movementId").GetGuid() == movement);
     }
 
-    private static async Task<JsonDocument> Download(HttpClient client, string query)
+    internal static async Task<JsonDocument> Download(HttpClient client, string query)
     {
         using var response = await client.GetAsync(Path + query);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -213,7 +257,7 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     }
 
-    private static (decimal Advance, decimal Payable) Reconstruct(JsonElement report)
+    internal static (decimal Advance, decimal Payable) Reconstruct(JsonElement report)
     {
         Assert.Equal(1, report.GetProperty("schemaVersion").GetInt32());
         Assert.True(report.GetProperty("supplierReconciliationComplete").GetBoolean());
@@ -237,7 +281,7 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
         var evidence = report.GetProperty("supplierEvidence");
         var movements = evidence.GetProperty("movements").EnumerateArray().ToDictionary(m => m.GetProperty("id").GetGuid());
         var attributions = evidence.GetProperty("attributions").EnumerateArray().ToArray();
-        Assert.Equal(movements.Count, attributions.Select(a => a.GetProperty("movementId").GetGuid()).Distinct().Count());
+        var items = evidence.GetProperty("items").EnumerateArray().ToDictionary(row => row.GetProperty("id").GetGuid());
         var linesById = lines.ToDictionary(row => (row.JournalId, row.Line.GetProperty("ordinal").GetInt32()), row => row.Line);
         foreach (var attribution in attributions)
         {
@@ -257,6 +301,9 @@ public sealed class ReconciliationExportTests(SqlServerFixture sqlServer, Reconc
                 Amount(control, "journalAmount"));
             Assert.Equal(attributions.Where(a => a.GetProperty("accountId").GetGuid() == account).Sum(a => Amount(a, "amount")),
                 Amount(control, "subledgerAmount"));
+            var family = control.GetProperty("controlFamily").GetString();
+            Assert.Equal(movements.Values.Where(move => items[move.GetProperty("itemId").GetGuid()]
+                .GetProperty("kind").GetString() == family).Sum(move => Amount(move, "amount")), Amount(control, "subledgerAmount"));
         }
         return (Amount(controls["Advance"], "subledgerAmount"), Amount(controls["Payable"], "subledgerAmount"));
     }

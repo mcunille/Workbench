@@ -22,5 +22,6 @@ public sealed record ReconciliationExportSupplierItem(Guid Id, string Kind, stri
     Guid PurchaseOrderId, Guid? BillId, string SourceKind, Guid SourceId, Guid SourceRevisionId, IReadOnlyList<Guid> ControlAccountIds);
 public sealed record ReconciliationExportMovement(Guid Id, Guid ItemId, Guid GroupId, long GroupSequence,
     string EventKind, Guid SourceEventId, DateOnly PostingDate, DateTimeOffset RecordedAtUtc, string Amount, bool HasValidEvidence);
-public sealed record ReconciliationExportAttribution(Guid Id, Guid MovementId, Guid JournalId, int Ordinal, Guid AccountId, string Amount);
+public sealed record ReconciliationExportAttribution(Guid Id, Guid GroupId, Guid MovementId, Guid JournalId,
+    int Ordinal, Guid AccountId, Guid AccountVersion, string Amount);
 public sealed record ReconciliationExportLineReference(Guid JournalId, int Ordinal);

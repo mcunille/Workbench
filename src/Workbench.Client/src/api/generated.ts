@@ -7673,6 +7673,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
+            groupId: string;
+            /** Format: uuid */
             movementId: string;
             /** Format: uuid */
             journalId: string;
@@ -7680,6 +7682,8 @@ export interface components {
             ordinal: number | string;
             /** Format: uuid */
             accountId: string;
+            /** Format: uuid */
+            accountVersion: string;
             amount: string;
         };
         ReconciliationExportCorrection: {

@@ -62,6 +62,10 @@ internal static partial class SupplierReconciliationQueries
             snapshot.IndexEvidence();
             return await read(snapshot);
         }
+        catch (SqlException e) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("The accounting report was canceled.", e, ct);
+        }
         catch (SqlException e) when (e.Number == 50903) { return Results.Problem(statusCode: 403, title: "Current evidence access is required."); }
         catch (SqlException e) when (e.Number is -2 or 1205 or 1222 or 51010) { return JournalReportEndpoints.Retry(); }
         catch (SqlException e) when (e.Number == 8115) { return Results.Problem(statusCode: 422, title: "Report totals exceed the supported range."); }
@@ -78,8 +82,9 @@ internal static partial class SupplierReconciliationQueries
     internal static string Money(BigInteger units, int scale)
     {
         var absolute = BigInteger.Abs(units); var fraction = (absolute % 10000).ToString("D4", CultureInfo.InvariantCulture);
-        if (scale is < 0 or > 4 || fraction.AsSpan(scale).IndexOfAnyExcept('0') >= 0)
-            throw new InvalidOperationException("Supplier evidence exceeds its currency scale.");
+        if (scale is < 0 or > 4)
+            throw new InvalidOperationException("Unsupported currency scale.");
+        scale = Math.Max(scale, fraction.TrimEnd('0').Length);
         return (units.Sign < 0 ? "-" : "") + (absolute / 10000).ToString(CultureInfo.InvariantCulture) + (scale == 0 ? "" : "." + fraction[..scale]);
     }
     internal static string Family(string kind) => kind.StartsWith("Supplier", StringComparison.Ordinal) ? kind[8..] : kind;
