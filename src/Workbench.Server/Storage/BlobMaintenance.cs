@@ -27,7 +27,6 @@ public static class BlobMaintenance
         try
         {
             await VerifyAsync(target, entry, cancellationToken);
-            // A prior copy may have renamed the destination but failed to persist its directory.
             await target.PublishAsync(new BlobObjectId(entry.TenantId, entry.RevisionId), cancellationToken);
             return;
         }
@@ -44,8 +43,6 @@ public static class BlobMaintenance
         }
         catch (IOException)
         {
-            // A previous attempt may have committed staging before losing its
-            // acknowledgement. Publication is create-only and verification remains mandatory.
             await target.PublishAsync(id, cancellationToken);
             await VerifyAsync(target, entry, cancellationToken);
             return;

@@ -77,7 +77,7 @@ public static class OnlineBackup
             var destination = prefix + "objects/" + key;
             content.Position = 0;
             try { await archive.CreateAsync(destination, content, cancellationToken); }
-            catch (BackupObjectExistsException) { /* Retry still requires exact content verification. */ }
+            catch (BackupObjectExistsException) {  }
             await using (var stored = await archive.OpenAsync(destination, cancellationToken))
             {
                 var actual = await BlobTransfer.CopyAsync(stored, Stream.Null, Math.Max(1, version.Length), cancellationToken);
@@ -85,7 +85,6 @@ public static class OnlineBackup
             }
             objects.Add(new BackupObject(version, destination, identity.Length, identity.Sha256));
         }
-        // Provider enumeration cannot prove absence. SQL owns required identities and content.
         var covered = objects.Select(entry => (entry.Source.TenantId, entry.Source.RevisionId, entry.Length, entry.Sha256)).ToHashSet();
         foreach (var entry in required)
             if (!covered.Contains((entry.TenantId, entry.RevisionId, entry.Length, entry.Sha256)))

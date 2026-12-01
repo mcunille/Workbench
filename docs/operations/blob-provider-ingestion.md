@@ -27,6 +27,8 @@ single SQL transaction then makes both images current and retires the previous p
 clears the item pointer and retires both attachments in the same transaction. The saved item is
 never removed. Tenant-scoped request IDs, input digests, and item versions support exact retry;
 competing commands return 409 instead of overwriting another session's result.
+Only the item workflow composes the photo attachment operations. It owns the SQL transaction
+and resolves inventory authority before calling them. The attachment permission check still applies.
 
 Unconfirmed outcomes return 503 and the client retains the exact operation for retry. The
 server serializes identical retries across replicas and verifies staged/published bytes against
@@ -48,6 +50,8 @@ these images support identification, not gemological color measurement.
 ## Acquisition document validation
 
 Acquisition documents preserve the validated original bytes, including embedded image metadata.
+For document attachments, an earlier attempt may already have staged or published the immutable
+revision. Finalization requires successful publication and complete length and digest verification.
 Rasterizing paperwork would change the supplied evidence; download the validated original instead.
 Attachment delivery avoids exposing inline PDF active content. Documents belong to the shared
 acquisition rather than being duplicated per piece; correct content by adding a new file and

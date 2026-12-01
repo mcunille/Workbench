@@ -51,7 +51,6 @@ public sealed class AzureBlobStore(BlobContainerClient container, Guid installat
     {
         try
         {
-            // DownloadStreaming establishes existence before returning a stream.
             var response = await Client(id, 'b').DownloadStreamingAsync(cancellationToken: cancellationToken);
             return response.Value.Content;
         }
@@ -132,9 +131,6 @@ public sealed class AzureBlobStore(BlobContainerClient container, Guid installat
         : new IOException("Blob provider operation failed.");
 }
 
-// Uncommitted blocks are invisible and expire under the provider's garbage collection.
-// Each attempt uses distinct fixed-length block IDs; only a conditional block-list
-// commit creates the staged object. A failed attempt never deletes another attempt.
 internal sealed class AzureBlockWriter(BlockBlobClient client) : Stream
 {
     private readonly string _attempt = Guid.NewGuid().ToString("N");
