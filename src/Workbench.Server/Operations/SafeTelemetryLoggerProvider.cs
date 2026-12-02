@@ -21,8 +21,6 @@ public sealed class SafeTelemetryLoggerProvider(TextWriter output) : ILoggerProv
             {
                 return;
             }
-            // Never evaluate a formatter, exception message, event name, scope, or
-            // arbitrary structured fields. The export schema is deliberately closed.
             var line = System.Text.Json.JsonSerializer.Serialize(new
             {
                 time = DateTimeOffset.UtcNow,

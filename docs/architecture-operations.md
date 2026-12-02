@@ -89,8 +89,9 @@ job semantics or move domain authority out of SQL.
 ### Observability and audit
 
 Operational telemetry uses fixed schemas. The central console logger exports timestamp, level,
-fixed category, event number, trace ID and failure boolean; it does not export arbitrary structured
-fields, formatted messages, exception text or scopes. The worker separately emits aggregate
+fixed category, event number, trace ID and failure boolean. It discards event names, arbitrary
+structured fields, formatted messages, exception text and scopes. The worker drain summary
+contains a bounded processed count and a fixed stop reason. The worker separately emits aggregate
 `WorkQueueStatus` pending count and oldest due age through a narrow SQL procedure granted to workers.
 Neither surface exports tenant rows. Operational telemetry must not expose
 credentials, session values, connection strings, reset tokens, attachment contents, or unnecessary

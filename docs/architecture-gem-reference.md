@@ -36,7 +36,11 @@ derivation and scalar JSON size grow with the catalog; no load benchmark or perf
 claimed. Detail citation arrays preserve ordinal field and .NET Guid ID ordering independently
 of SQL browse ordering. Tenant writes acquire exclusive locks in the same order, recheck active
 membership and SQL tenant proof, and only then return current data or compare both components of
-`effectiveVersion`, including absence. Validation and conflicts preserve all stored choices.
+`effectiveVersion`, including absence. The service owns the transaction across validation and the
+restricted SQL command. Validation and conflicts preserve all stored choices.
+SQL validates exact lengths for structural keys and enum tokens because equality can pad trailing
+spaces even under binary collation. The service owns effective classification, ordinary field-text
+normalization, and FormKC identity comparison.
 
 Identity is qualified by `(id, origin)`: `tenant` additions and `workbench` references can share
 a GUID after later publication. Detail accepts explicit origin; its default selects the tenant
