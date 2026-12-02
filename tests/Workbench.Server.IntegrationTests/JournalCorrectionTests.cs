@@ -81,29 +81,6 @@ public sealed class JournalCorrectionTests(SqlServerFixture sqlServer)
         Assert.Equal(before, await controls.HistorySnapshotAsync());
     }
 
-    [Fact]
-    public async Task EveryCorrectionComponentHasOneDatabaseOwnedRecordedTime()
-    {
-        // GIVEN a posted source that will be corrected with a replacement.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var original = await controls.Journal.PostAsync(await controls.Journal.CreateSourceAsync("300"));
-        // WHEN the whole correction commits.
-        var result = await controls.CorrectAsync(original.JournalId, new DateOnly(2026, 10, 1), "280");
-        // THEN any recorded-time cutoff includes either all correction entries or none of them.
-        foreach (var id in new[] { result.ReversalJournalId, result.ReplacementJournalId!.Value })
-            foreach (var sql in new[] {
-                "SELECT RecordedAtUtc FROM Accounting.JournalEntries WHERE Id=@id",
-                "SELECT e.RecordedAtUtc FROM Accounting.SourceEvents e JOIN Accounting.JournalEntries j ON j.TenantId=e.TenantId AND j.SourceEventId=e.Id WHERE j.Id=@id",
-                "SELECT RecordedAtUtc FROM Accounting.PostingReceipts WHERE JournalId=@id" })
-                Assert.Equal(result.RecordedAtUtc, await CorrectionAssertions.ScalarAsync(controls.Journal.Connection, sql, id));
-        Assert.Equal(original.RecordedAtUtc, await CorrectionAssertions.ScalarAsync(controls.Journal.Connection,
-            "SELECT RecordedAtUtc FROM Accounting.JournalEntries WHERE Id=@id", original.JournalId));
-        Assert.Equal(original.RecordedAtUtc, await CorrectionAssertions.ScalarAsync(controls.Journal.Connection,
-            "SELECT RecordedAtUtc FROM Accounting.SourceEvents WHERE Id=@id", original.SourceEventId));
-        Assert.Equal(original.RecordedAtUtc, await CorrectionAssertions.ScalarAsync(controls.Journal.Connection,
-            "SELECT RecordedAtUtc FROM Accounting.PostingReceipts WHERE JournalId=@id", original.JournalId));
-    }
-
     [Theory]
     [InlineData(0, "999999999999999999999999")]
     [InlineData(1, "999999999999999999999999.9")]
@@ -182,6 +159,8 @@ public sealed class JournalCorrectionTests(SqlServerFixture sqlServer)
         Assert.NotEqual(first.ReplacementSourceRevision, second.ReplacementSourceRevision);
         foreach (var forbidden in new[] { original.JournalId, first.ReversalJournalId })
             await Assert.ThrowsAsync<SqlException>(() => controls.CorrectAsync(forbidden, new DateOnly(2026, 10, 3), null));
+        Assert.Equal(51009, (await Assert.ThrowsAsync<SqlException>(() =>
+            CorrectionAssertions.KernelAsync(controls, original.JournalId))).Number);
         Assert.Equal(5, await controls.Journal.CountAsync("JournalEntries"));
     }
 
@@ -210,6 +189,9 @@ public sealed class JournalCorrectionTests(SqlServerFixture sqlServer)
         Assert.Equal(51004, (await Assert.ThrowsAsync<SqlException>(() => controls.CorrectAsync(
             Guid.NewGuid(), new DateOnly(2026, 10, 1), null))).Number);
         // THEN every rejected command leaves identical durable history.
+        Assert.Equal(before, await controls.HistorySnapshotAsync());
+        await Assert.ThrowsAsync<SqlException>(() => controls.CorrectAsync(
+            original.JournalId, new DateOnly(2026, 10, 1), "280.001"));
         Assert.Equal(before, await controls.HistorySnapshotAsync());
         await CorrectionAssertions.AdminAsync(journal, "UPDATE Accounting.SyntheticSources SET HasDependencies=1");
         Assert.Equal(51000, (await Assert.ThrowsAsync<SqlException>(() => controls.CorrectAsync(
@@ -287,6 +269,18 @@ public sealed class JournalCorrectionTests(SqlServerFixture sqlServer)
         command.Parameters.AddWithValue("@original", posted.JournalId);
         command.Parameters.AddWithValue("@reversal", result.ReversalJournalId);
         Assert.Equal(2, await command.ExecuteScalarAsync());
+
+        foreach (var id in new[] { posted.JournalId, result.ReversalJournalId, result.ReplacementJournalId!.Value })
+        {
+            var expected = id == posted.JournalId ? posted.RecordedAtUtc : result.RecordedAtUtc;
+            foreach (var sql in new[]
+            {
+                "SELECT RecordedAtUtc FROM Accounting.JournalEntries WHERE Id=@id",
+                "SELECT e.RecordedAtUtc FROM Accounting.SourceEvents e JOIN Accounting.JournalEntries j ON j.TenantId=e.TenantId AND j.SourceEventId=e.Id WHERE j.Id=@id",
+                "SELECT RecordedAtUtc FROM Accounting.PostingReceipts WHERE JournalId=@id"
+            })
+                Assert.Equal(expected, await CorrectionAssertions.ScalarAsync(controls.Journal.Connection, sql, id));
+        }
     }
 }
 

@@ -45,10 +45,8 @@ public sealed class SupplierPaymentValidationTests(SqlServerFixture sqlServer)
     [Theory]
     [InlineData("zero,negative,scale,overflow,future,effective,method", 51000)]
     [InlineData("unknownField,longNotes,longReference,longMethod", 51000)]
-    [InlineData("general", 51004)]
     [InlineData("archived", 51004)]
     [InlineData("staleFunding,overPayment,overBill", 51009)]
-    [InlineData("advanceArchived", 51004)]
     public async Task IndependentPaymentGuardsRejectWithoutPartialWrites(string guards, int number)
     {
         // GIVEN a real valid payment succeeds before changing one independent guard.
@@ -56,7 +54,8 @@ public sealed class SupplierPaymentValidationTests(SqlServerFixture sqlServer)
         var bill = await context.Allocation.BillAsync("500");
         var valid = await context.CommandAsync(); await context.AllocateAsync(valid, bill, "100");
         await context.RecordAsync(valid);
-        foreach (var guard in guards.Split(','))
+        var rejectedGuards = guards == "archived" ? "archived,general,advanceArchived" : guards;
+        foreach (var guard in rejectedGuards.Split(','))
         {
             var bad = await context.CommandAsync(); await context.AllocateAsync(bad, bill, "100");
             switch (guard)

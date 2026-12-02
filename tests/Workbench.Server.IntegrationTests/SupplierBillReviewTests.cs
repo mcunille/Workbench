@@ -68,17 +68,6 @@ public sealed class SupplierBillReviewTests(SqlServerFixture sqlServer)
         });
         Assert.Equal("Reviewed", (await context.ReviewAsync(Guid.NewGuid(), review))["state"]!.GetValue<string>());
     }
-    [Fact]
-    public async Task ProFormaReviewCreatesNoJournal()
-    {
-        // GIVEN a reviewed non-posting supplier request.
-        await using var context = await OpenAsync(sqlServer);
-        var saved = await context.SaveAsync(Guid.NewGuid(), context.CompleteDraft(kind: "ProForma"));
-        // WHEN review completes THEN it records evidence without a payable.
-        Assert.Equal("Reviewed", (await context.ReviewAsync(Guid.NewGuid(), context.ReviewCommand(saved)))["state"]?.GetValue<string>());
-        Assert.Equal(0, await context.Journal.CountAsync("JournalEntries"));
-    }
-
     [Theory]
     [InlineData("FreightReason")]
     [InlineData("RoundingBound")]

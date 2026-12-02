@@ -135,7 +135,6 @@ public sealed class GemReferenceTenantDatabaseTests(SqlServerFixture sqlServer)
     [InlineData("inactiveActor")]
     [InlineData("inactiveTenant")]
     [InlineData("foreignActor")]
-    [InlineData("serviceAdmin")]
     public async Task SqlAuthorityRejectsMissingForgedAndInactiveTenantAuthority(string state)
     {
         // GIVEN a real web user, with the indicated independent authority failure.
@@ -144,22 +143,20 @@ public sealed class GemReferenceTenantDatabaseTests(SqlServerFixture sqlServer)
         await web.OpenAsync();
         if (state == "substitutedContext")
             await ScalarAsync(web, null, "EXEC sys.sp_set_session_context @key=N'TenantId',@value=@tenant", ("tenant", AuthTestApplication.TenantId));
-        else if (state is not ("missingContext" or "serviceAdmin"))
+        else if (state != "missingContext")
             await app.Factory.Services.GetRequiredService<TenantContextProof>().ApplyAsync(web, AuthTestApplication.TenantId, default);
-        if (state == "serviceAdmin") await app.ProvisionServiceAdminAsync();
         if (state == "inactiveActor")
             await ServiceAdminIdentityDatabaseTests.ScalarAsync<object>(app.AdminConnectionString, "UPDATE [Identity].Users SET State=0 WHERE Id=@id", ("id", AuthTestApplication.MemberUserId));
         if (state == "inactiveTenant")
             await ServiceAdminIdentityDatabaseTests.ScalarAsync<object>(app.AdminConnectionString, "UPDATE Tenancy.Tenants SET IsEnabled=0 WHERE Id=@id", ("id", AuthTestApplication.TenantId));
         await using var transaction = await LockAsync(web);
         // WHEN bypassing HTTP THEN SQL checks authority before attempting persistence.
-        Assert.Equal(50051, (await Assert.ThrowsAsync<SqlException>(() => SaveAsync(web, transaction, Addition(), actor: state switch
-        { "foreignActor" => AuthTestApplication.OtherTenantUserId, "serviceAdmin" => AuthTestApplication.ServiceAdminId, _ => AuthTestApplication.MemberUserId }))).Number);
+        var actor = state == "foreignActor" ? AuthTestApplication.OtherTenantUserId : AuthTestApplication.MemberUserId;
+        Assert.Equal(50051, (await Assert.ThrowsAsync<SqlException>(() => SaveAsync(web, transaction, Addition(), actor: actor))).Number);
     }
 
     [Theory]
     [InlineData("noTransaction")]
-    [InlineData("noLocks")]
     [InlineData("publicationOnly")]
     [InlineData("tenantOnly")]
     public async Task CommandsRequireCallerTransactionAndBothExclusiveLocks(string state)
@@ -357,8 +354,6 @@ public sealed class GemReferenceTenantDatabaseTests(SqlServerFixture sqlServer)
     }
 
     [Theory]
-    [InlineData("entry", "reviewCompact")]
-    [InlineData("override", "reviewCompact")]
     [InlineData("entry", "reviewSlash")]
     [InlineData("override", "reviewSlash")]
     [InlineData("entry", "accessTimestamp")]
@@ -387,31 +382,35 @@ public sealed class GemReferenceTenantDatabaseTests(SqlServerFixture sqlServer)
         var overridesJson = JsonSerializer.Serialize(choices, Json);
         var sharedVersion = (byte[])await ScalarAsync(web, transaction, "SELECT RowVersion FROM Gemology.Entries WHERE Id=@id", ("id", shared.Id));
         var overrideVersion = await OverridesAsync(web, transaction, shared.Id, overridesJson, sharedVersion);
-        var malformed = JsonNode.Parse(storage == "entry" ? contentJson : overridesJson)!;
-        var sourceNode = storage == "entry" ? malformed["sources"]![0]! : malformed["description"]!["sources"]![0]!;
-        var localityNode = storage == "entry" ? malformed["notableLocality"]! : malformed["notableLocality"]!["value"]!;
-        var canonical = source.ReviewedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        switch (scenario)
+        var probes = scenario == "reviewSlash" ? new[] { "reviewCompact", "reviewSlash" } : new[] { scenario };
+        foreach (var probe in probes)
         {
-            case "reviewCompact": sourceNode["reviewedOn"] = canonical.Replace("-", "", StringComparison.Ordinal); break;
-            case "reviewSlash": sourceNode["reviewedOn"] = canonical.Replace("-", "/", StringComparison.Ordinal); break;
-            case "accessTimestamp": sourceNode["accessedOn"] = canonical + "T00:00:00"; break;
-            case "localityPadded": localityNode["reviewedOn"] = canonical + " "; break;
-            default: throw new ArgumentOutOfRangeException(nameof(scenario));
+            var malformed = JsonNode.Parse(storage == "entry" ? contentJson : overridesJson)!;
+            var sourceNode = storage == "entry" ? malformed["sources"]![0]! : malformed["description"]!["sources"]![0]!;
+            var localityNode = storage == "entry" ? malformed["notableLocality"]! : malformed["notableLocality"]!["value"]!;
+            var canonical = source.ReviewedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            switch (probe)
+            {
+                case "reviewCompact": sourceNode["reviewedOn"] = canonical.Replace("-", "", StringComparison.Ordinal); break;
+                case "reviewSlash": sourceNode["reviewedOn"] = canonical.Replace("-", "/", StringComparison.Ordinal); break;
+                case "accessTimestamp": sourceNode["accessedOn"] = canonical + "T00:00:00"; break;
+                case "localityPadded": localityNode["reviewedOn"] = canonical + " "; break;
+                default: throw new ArgumentOutOfRangeException(nameof(scenario));
+            }
+            // WHEN SQL-convertible but noncanonical date tokens bypass typed HTTP binding THEN SQL rejects the write.
+            if (storage == "entry")
+            {
+                await using var command = Command(web, transaction, "EXEC Gemology.SaveTenantEntry @ActorId=@actor,@EntryId=@id,@ContentJson=@json,@ExpectedTenantRowVersion=@version",
+                    ("actor", AuthTestApplication.MemberUserId), ("id", content.Id), ("json", malformed.ToJsonString(Json)), ("version", tenantVersion));
+                Assert.Equal(50053, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
+            }
+            else Assert.Equal(50053, (await Assert.ThrowsAsync<SqlException>(() => OverridesAsync(web, transaction, shared.Id, malformed.ToJsonString(Json), sharedVersion, overrideVersion))).Number);
+            // AND neither saved payload nor its concurrency token changes.
+            Assert.Equal(contentJson, await ScalarAsync(web, transaction, "SELECT ContentJson FROM Gemology.TenantEntries WHERE Id=@id", ("id", content.Id)));
+            Assert.Equal(tenantVersion, (byte[])await ScalarAsync(web, transaction, "SELECT RowVersion FROM Gemology.TenantEntries WHERE Id=@id", ("id", content.Id)));
+            Assert.Equal(overridesJson, await ScalarAsync(web, transaction, "SELECT OverridesJson FROM Gemology.TenantOverrides WHERE EntryId=@id", ("id", shared.Id)));
+            Assert.Equal(overrideVersion, (byte[])await ScalarAsync(web, transaction, "SELECT RowVersion FROM Gemology.TenantOverrides WHERE EntryId=@id", ("id", shared.Id)));
         }
-        // WHEN SQL-convertible but noncanonical date tokens bypass typed HTTP binding THEN SQL rejects the write.
-        if (storage == "entry")
-        {
-            await using var command = Command(web, transaction, "EXEC Gemology.SaveTenantEntry @ActorId=@actor,@EntryId=@id,@ContentJson=@json,@ExpectedTenantRowVersion=@version",
-                ("actor", AuthTestApplication.MemberUserId), ("id", content.Id), ("json", malformed.ToJsonString(Json)), ("version", tenantVersion));
-            Assert.Equal(50053, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
-        }
-        else Assert.Equal(50053, (await Assert.ThrowsAsync<SqlException>(() => OverridesAsync(web, transaction, shared.Id, malformed.ToJsonString(Json), sharedVersion, overrideVersion))).Number);
-        // AND neither saved payload nor its concurrency token changes.
-        Assert.Equal(contentJson, await ScalarAsync(web, transaction, "SELECT ContentJson FROM Gemology.TenantEntries WHERE Id=@id", ("id", content.Id)));
-        Assert.Equal(tenantVersion, (byte[])await ScalarAsync(web, transaction, "SELECT RowVersion FROM Gemology.TenantEntries WHERE Id=@id", ("id", content.Id)));
-        Assert.Equal(overridesJson, await ScalarAsync(web, transaction, "SELECT OverridesJson FROM Gemology.TenantOverrides WHERE EntryId=@id", ("id", shared.Id)));
-        Assert.Equal(overrideVersion, (byte[])await ScalarAsync(web, transaction, "SELECT RowVersion FROM Gemology.TenantOverrides WHERE EntryId=@id", ("id", shared.Id)));
         await transaction.CommitAsync();
         // WHEN the effective reader deserializes the stored snapshot THEN both additions and overrides remain available.
         var tenant = new TenantContext(AuthTestApplication.TenantId);

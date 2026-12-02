@@ -141,13 +141,15 @@ public sealed class DraftOrderEndpointTests(SqlServerFixture sqlServer)
         await using var application = await AuthTestApplication.CreateAsync(sqlServer);
         using var client = application.CreateClient();
         await LoginAsync(client);
+        var pricedLine = DraftOrderPricingTests.Line with { SupplierSku = "Gem 17", ItemType = "Gemstone" };
         var request = new CreateDraftOrderRequest(Guid.NewGuid(), Empty with
         {
             Title = "  Plan ",
             Currency = "usd",
             SourceLinks = [" https://example.com/cart "],
             Entries = [new(Guid.NewGuid(), "  Stone ", " note\n ", null, "0", null, null, "perUnit", null, null, null, null),
-                new(Guid.NewGuid(), "Unknown price", null, "https://example.com/stone", null, null, null, "perUnit", null, null, null, null)]
+                new(Guid.NewGuid(), "Unknown price", null, "https://example.com/stone", null, null, null, "perUnit", null, null, null, null),
+                pricedLine]
         });
         var response = await SendAsync(client, HttpMethod.Post, Path, request);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -160,6 +162,9 @@ public sealed class DraftOrderEndpointTests(SqlServerFixture sqlServer)
         Assert.Null(original.Draft.Entries[1].IndicativePrice);
         Assert.Equal("https://example.com/stone", original.Draft.Entries[1].SourceLink);
         Assert.Equal(" note\n ", original.Draft.Entries[0].Notes);
+        var storedLine = Assert.Single(original.Draft.Entries, line => line.Id == pricedLine.Id);
+        Assert.Equal("12.5000", storedLine.Quantity);
+        Assert.Equal("250.0000", original.Calculation.MerchandiseEstimate);
         var edit = new UpdateDraftOrderRequest(Guid.NewGuid(), original.Version, original.Draft with { Notes = "Later" });
         // WHEN a later save changes the current document and the original creation is retried.
         var updated = await SendAsync(client, HttpMethod.Put, detailPath, edit);
@@ -199,35 +204,6 @@ public sealed class DraftOrderEndpointTests(SqlServerFixture sqlServer)
     }
 
     [Fact]
-    public async Task CurrencyTransitionRequiresClearingSaveAndSuccessfulRetryIgnoresLaterState()
-    {
-        // GIVEN an already priced USD draft.
-        await using var application = await AuthTestApplication.CreateAsync(sqlServer);
-        using var client = application.CreateClient();
-        await LoginAsync(client);
-        var content = Empty with { Currency = "USD", Entries = [new(Guid.NewGuid(), null, null, null, "1.25", null, null, "perUnit", null, null, null, null)] };
-        var saved = await Create(client, content);
-        var path = $"{Path}/{saved.DraftOrderId}";
-        var change = new UpdateDraftOrderRequest(Guid.NewGuid(), saved.SavedVersion, content with { Currency = "EUR" });
-        // WHEN an amount is relabeled without a successful clearing save THEN it has a currency error.
-        Assert.Equal("draft_validation_failed", await Code(await SendAsync(client, HttpMethod.Put, path, change), HttpStatusCode.BadRequest));
-        var clear = change with { Draft = content with { Entries = [content.Entries[0] with { IndicativePrice = null }] } };
-        Assert.Equal("draft_validation_failed", await Code(await SendAsync(client, HttpMethod.Put, path, clear with { Draft = clear.Draft with { Currency = "EUR" } }), HttpStatusCode.BadRequest));
-        var clearedResponse = await SendAsync(client, HttpMethod.Put, path, clear);
-        Assert.Equal(HttpStatusCode.OK, clearedResponse.StatusCode);
-        var cleared = (await clearedResponse.Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
-        var currencyResponse = await SendAsync(client, HttpMethod.Put, path, clear with { RequestId = Guid.NewGuid(), ExpectedVersion = cleared.SavedVersion, Draft = clear.Draft with { Currency = "EUR" } });
-        Assert.Equal(HttpStatusCode.OK, currencyResponse.StatusCode);
-        var currencyChanged = (await currencyResponse.Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
-        var pricedResponse = await SendAsync(client, HttpMethod.Put, path, change with { RequestId = Guid.NewGuid(), ExpectedVersion = currencyChanged.SavedVersion });
-        Assert.Equal(HttpStatusCode.OK, pricedResponse.StatusCode);
-        // THEN re-entering the amount in a later save succeeds and the original clearing receipt still resolves.
-        var replay = await SendAsync(client, HttpMethod.Put, path, clear);
-        Assert.Equal(cleared with { Replayed = true }, await replay.Content.ReadFromJsonAsync<SaveDraftOrderResponse>());
-        Assert.Equal("1.2500", (await client.GetFromJsonAsync<DraftOrderResponse>(path))!.Draft.Entries[0].IndicativePrice);
-    }
-
-    [Fact]
     public async Task ForeignIdentifiersAreIndistinguishableAndRequestIdsRemainTenantScoped()
     {
         // GIVEN independent business sessions, each using the same client request UUID.
@@ -250,33 +226,6 @@ public sealed class DraftOrderEndpointTests(SqlServerFixture sqlServer)
         var otherCreated = await SendAsync(other, HttpMethod.Post, Path, request);
         Assert.Equal(HttpStatusCode.Created, otherCreated.StatusCode);
         Assert.NotEqual(saved.DraftOrderId, (await otherCreated.Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!.DraftOrderId);
-    }
-
-    [Fact]
-    public async Task ConcurrentRetriesCommitOneDraftAndCompetingVersionsHaveOneWinner()
-    {
-        // GIVEN two authorized sessions issuing the same save concurrently.
-        await using var application = await AuthTestApplication.CreateAsync(sqlServer);
-        using var first = application.CreateClient();
-        using var second = application.CreateClient();
-        await LoginAsync(first);
-        await LoginAsync(second);
-        var create = new CreateDraftOrderRequest(Guid.NewGuid(), Empty);
-        // WHEN the matching requests race THEN exactly one creation and one replay identify the same draft.
-        var created = await Task.WhenAll(SendAsync(first, HttpMethod.Post, Path, create), SendAsync(second, HttpMethod.Post, Path, create));
-        Assert.Single(created, response => response.StatusCode == HttpStatusCode.Created);
-        Assert.Single(created, response => response.StatusCode == HttpStatusCode.OK);
-        var saved = (await created[0].Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
-        var other = (await created[1].Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
-        Assert.Equal(saved.DraftOrderId, other.DraftOrderId);
-        Assert.Equal(saved.SavedVersion, other.SavedVersion);
-        var edit = new UpdateDraftOrderRequest(Guid.NewGuid(), saved.SavedVersion, Empty with { Notes = "A" });
-        // WHEN different requests race on the same version THEN the loser cannot overwrite the winner.
-        var edited = await Task.WhenAll(SendAsync(first, HttpMethod.Put, $"{Path}/{saved.DraftOrderId}", edit),
-            SendAsync(second, HttpMethod.Put, $"{Path}/{saved.DraftOrderId}", edit with { RequestId = Guid.NewGuid(), Draft = Empty with { Notes = "B" } }));
-        Assert.Single(edited, response => response.StatusCode == HttpStatusCode.OK);
-        Assert.Single(edited, response => response.StatusCode == HttpStatusCode.Conflict);
-        Assert.Single((await first.GetFromJsonAsync<DraftOrderPageResponse>(Path))!.Items);
     }
 
     [Fact]

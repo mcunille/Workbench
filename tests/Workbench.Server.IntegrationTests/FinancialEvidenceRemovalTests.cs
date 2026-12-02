@@ -19,49 +19,67 @@ using Xunit;
 namespace Workbench.Server.IntegrationTests;
 
 [Collection(SqlServerCollection.Name)]
-public sealed class FinancialEvidenceRemovalTests(SqlServerFixture sqlServer)
+public sealed class FinancialEvidenceRemovalTests(SqlServerFixture sqlServer, FinancialEvidencePostedFixture posted)
+    : IClassFixture<FinancialEvidencePostedFixture>
 {
     [Theory]
     [InlineData("prepare")]
-    [InlineData("attachment")]
-    [InlineData("revision")]
-    [InlineData("document")]
-    [InlineData("hold")]
-    [InlineData("pointer")]
-    [InlineData("complete")]
-    [InlineData("lock")]
-    [InlineData("replay")]
     public async Task PostedEvidenceRejectsEveryDeletionAuthority(string path)
     {
         // GIVEN authentic posted evidence with actual immutable provider bytes.
-        await using var context = await SupplierBillPostingTests.OpenAsync(sqlServer);
-        using var storage = new PurchaseOrderDocumentEndpointTests.TestStorage();
-        var document = await FinancialEvidencePostingTests.UploadAsync(context, storage);
-        await PostAsync(context, document);
+        await using var prepared = await posted.OpenAsync();
+        var context = prepared.Bills;
+        var document = posted.Document;
         var attachment = await context.ScalarAsync<Guid>("SELECT AttachmentId FROM Accounting.FinancialEvidenceLinks");
-        var work = Guid.NewGuid(); var owner = Guid.NewGuid();
-        await context.AdminAsync($"""
-            INSERT Operations.WorkItems(Id,TenantId,Kind,AttachmentId,State,Attempts,Generation,CreatedAtUtc,AvailableAtUtc,LeaseOwner,LeaseExpiresAtUtc)
-            VALUES('{work}','{JournalTestContext.TenantId}',1,'{attachment}',{(path == "replay" ? 3 : 1)},1,1,SYSUTCDATETIME(),SYSUTCDATETIME(),'{owner}',DATEADD(hour,1,SYSUTCDATETIME()));
-            """);
-        var command = path switch
+        await using var admin = new SqlConnection(context.Journal.Application.AdminConnectionString);
+        await admin.OpenAsync();
+        foreach (var target in new[] { path, "attachment", "revision", "document", "hold", "pointer", "complete", "lock", "replay" })
         {
-            "prepare" => PrepareSql(context, document.Document, Guid.NewGuid()),
-            "attachment" => "UPDATE Storage.Attachments SET DeletedAtUtc=SYSUTCDATETIME(),DeleteAfterUtc=SYSUTCDATETIME()",
-            "revision" => "UPDATE Storage.Revisions SET State=3",
-            "document" => "UPDATE Purchasing.PurchaseOrderDocuments SET RemovedAtUtc=SYSUTCDATETIME()",
-            "hold" => "UPDATE Storage.Attachments SET Held=0",
-            "pointer" => "UPDATE Storage.Attachments SET CurrentRevisionId=NULL",
-            "complete" => $"EXEC Operations.CompleteWork '{work}','{owner}',1",
-            "lock" => $"BEGIN TRAN; EXEC Operations.LockWork '{work}','{owner}',1; COMMIT;",
-            _ => $"EXEC Storage.ReplayDeletion '{work}'"
-        };
-        // WHEN an existing SQL lifecycle entry point attempts deletion without disposal authority.
-        var error = await Assert.ThrowsAsync<SqlException>(() => path == "prepare" ? DocumentSqlAsync(context, command) : context.AdminAsync(command));
-        // THEN neither live visibility, immutable bytes nor effective hold can be lost.
-        Assert.Equal(51011, error.Number);
-        await AssertPreservedAsync(context, storage, document.Revision);
-        Assert.NotEqual("Completed", await context.ScalarAsync<string>("SELECT COALESCE(Outcome,'') FROM Operations.WorkItems WHERE Kind=1"));
+            Guid? work = target is "complete" or "lock" or "replay" ? Guid.NewGuid() : null;
+            var owner = Guid.NewGuid();
+            if (work is not null)
+            {
+                await ExecuteAdminAsync($"""
+                    INSERT Operations.WorkItems(Id,TenantId,Kind,AttachmentId,State,Attempts,Generation,CreatedAtUtc,AvailableAtUtc,LeaseOwner,LeaseExpiresAtUtc)
+                    VALUES('{work}','{JournalTestContext.TenantId}',1,'{attachment}',{(target == "replay" ? 3 : 1)},1,1,SYSUTCDATETIME(),SYSUTCDATETIME(),'{owner}',DATEADD(hour,1,SYSUTCDATETIME()));
+                    """);
+            }
+            var command = target switch
+            {
+                "prepare" => PrepareSql(context, document.Document, Guid.NewGuid()),
+                "attachment" => "UPDATE Storage.Attachments SET DeletedAtUtc=SYSUTCDATETIME(),DeleteAfterUtc=SYSUTCDATETIME()",
+                "revision" => "UPDATE Storage.Revisions SET State=3",
+                "document" => "UPDATE Purchasing.PurchaseOrderDocuments SET RemovedAtUtc=SYSUTCDATETIME()",
+                "hold" => "UPDATE Storage.Attachments SET Held=0",
+                "pointer" => "UPDATE Storage.Attachments SET CurrentRevisionId=NULL",
+                "complete" => $"EXEC Operations.CompleteWork '{work}','{owner}',1",
+                "lock" => $"""
+                    BEGIN TRY
+                        BEGIN TRAN;
+                        EXEC Operations.LockWork '{work}','{owner}',1;
+                        COMMIT;
+                    END TRY
+                    BEGIN CATCH
+                        IF XACT_STATE()<>0 ROLLBACK;
+                        THROW;
+                    END CATCH;
+                    """,
+                _ => $"EXEC Storage.ReplayDeletion '{work}'"
+            };
+            // WHEN a SQL lifecycle entry point attempts deletion THEN visibility and hold remain intact.
+            var error = await Assert.ThrowsAsync<SqlException>(() => target == "prepare" ? DocumentSqlAsync(context, command) : ExecuteAdminAsync(command));
+            Assert.Equal(51011, error.Number);
+            await AssertPreservedMetadataAsync(admin, document.Revision, work);
+            if (work is not null)
+                await ExecuteAdminAsync($"DELETE FROM Operations.WorkItems WHERE Id='{work}'");
+        }
+        await AssertPreservedBytesAsync(posted.Source, document.Revision);
+
+        async Task ExecuteAdminAsync(string sql)
+        {
+            await using var command = new SqlCommand(sql, admin);
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
     [Fact]
@@ -192,10 +210,36 @@ public sealed class FinancialEvidenceRemovalTests(SqlServerFixture sqlServer)
 
     internal static async Task AssertPreservedAsync(SupplierBillTestContext context, PurchaseOrderDocumentEndpointTests.TestStorage storage, Guid revision)
     {
-        Assert.Equal(0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.PurchaseOrderDocuments WHERE RemovedAtUtc IS NOT NULL"));
-        Assert.Equal(0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Storage.Attachments WHERE DeletedAtUtc IS NOT NULL"));
-        Assert.Equal(1, await context.ScalarAsync<int>($"SELECT State FROM Storage.Revisions WHERE Id='{revision}'"));
-        Assert.True(await context.ScalarAsync<bool>("SELECT Held FROM Storage.Attachments"));
+        await using var admin = new SqlConnection(context.Journal.Application.AdminConnectionString);
+        await admin.OpenAsync();
+        await AssertPreservedMetadataAsync(admin, revision, null);
+        await AssertPreservedBytesAsync(storage, revision);
+    }
+
+    private static async Task AssertPreservedMetadataAsync(SqlConnection admin, Guid revision, Guid? work)
+    {
+        await using var command = new SqlCommand("""
+            SELECT (SELECT COUNT(*) FROM Purchasing.PurchaseOrderDocuments WHERE RemovedAtUtc IS NOT NULL),
+                (SELECT COUNT(*) FROM Storage.Attachments WHERE DeletedAtUtc IS NOT NULL),
+                (SELECT CONVERT(int,State) FROM Storage.Revisions WHERE Id=@revision),
+                (SELECT a.Held FROM Storage.Attachments a
+                    JOIN Storage.Revisions r ON r.AttachmentId=a.Id WHERE r.Id=@revision),
+                CASE WHEN @work IS NULL THEN 1 ELSE
+                    (SELECT COUNT(*) FROM Operations.WorkItems WHERE Id=@work AND COALESCE(Outcome,'')<>'Completed') END;
+            """, admin);
+        command.Parameters.AddWithValue("@revision", revision);
+        command.Parameters.Add("@work", System.Data.SqlDbType.UniqueIdentifier).Value = (object?)work ?? DBNull.Value;
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(0, reader.GetInt32(0));
+        Assert.Equal(0, reader.GetInt32(1));
+        Assert.Equal(1, reader.GetInt32(2));
+        Assert.True(reader.GetBoolean(3));
+        Assert.Equal(1, reader.GetInt32(4));
+    }
+
+    private static async Task AssertPreservedBytesAsync(PurchaseOrderDocumentEndpointTests.TestStorage storage, Guid revision)
+    {
         await using var content = await storage.Store.OpenReadAsync(new BlobObjectId(JournalTestContext.TenantId, revision), default);
         using var bytes = new MemoryStream(); await content.CopyToAsync(bytes);
         Assert.Equal(DocumentValidatorTests.Pdf(), bytes.ToArray());

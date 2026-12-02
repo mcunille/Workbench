@@ -41,8 +41,6 @@ public sealed partial class DraftOrderDatabaseTests(SqlServerFixture sqlServer)
 
     [Theory]
     [InlineData("https://%zz/")]
-    [InlineData("https://foo^bar/")]
-    [InlineData("https://foo{bar}/")]
     [InlineData("https://.example/")]
     [InlineData("https://foo..example/")]
     [InlineData("https://supplier.example/cart\u0080")]

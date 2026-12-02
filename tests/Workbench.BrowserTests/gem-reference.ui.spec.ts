@@ -31,12 +31,16 @@ for (const theme of ['light', 'dark'] as const) test(`keyboard browsing, source 
   expect(received?.get('materialKind')).toBe('organic');
   expect(received?.get('group')).toBe('Synthetic group');
   const link = page.getByRole('link', { name: 'Synthetic ruby', exact: true });
+  await expect(link).toHaveAttribute('href', '/gem-reference/workbench/ruby');
   await link.focus();
   await page.keyboard.press('Enter');
   // THEN detail focus, source links and non-mineral/locality limits work without overflow.
   await expect(page.getByRole('heading', { name: 'Synthetic ruby', exact: true })).toBeFocused();
   await expect(page.getByText('Mineral species is not required for this material kind.')).toBeVisible();
   await expect(page.getByText('Synthetic red gem', { exact: true })).toBeVisible();
+  const variety = page.locator('dt').filter({ hasText: /^Variety$/ }).locator('..');
+  await expect(variety).toContainText('Tenant-authored · no sources supplied');
+  await expect(variety.getByRole('link', { name: 'Supporting sources' })).toHaveCount(0);
   await expect(page.getByText(/does not establish the origin of an individual specimen/)).toBeVisible();
   const locality = page.locator('dt').filter({ hasText: /^Notable locality$/ }).locator('..');
   await locality.getByRole('link', { name: 'Supporting sources' }).focus();

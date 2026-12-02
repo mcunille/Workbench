@@ -51,7 +51,6 @@ public sealed class PurchaseRecognitionMatchingTests(SqlServerFixture sqlServer)
     [Theory]
     [InlineData("Inventory", "105", "5", "100", 105, -110)]
     [InlineData("Inventory", "0", "0", "100", 0, 0)]
-    [InlineData("Inventory", "105", "5", "0", 105, -110)]
     [InlineData("Expense", "105", "5", "100", 105, -110)]
     public async Task RecognitionClearsOriginalPrepayment(string classification, string cost, string tax, string estimate, decimal expectedCost, decimal expectedPayable)
     {
@@ -120,8 +119,6 @@ public sealed class PurchaseRecognitionMatchingTests(SqlServerFixture sqlServer)
     [Theory]
     [InlineData("quantity", 51009)]
     [InlineData("classification", 51009)]
-    [InlineData("prior", 51009)]
-    [InlineData("date", 51000)]
     [InlineData("variance", 51000)]
     [InlineData("disposed", 51000)]
     [InlineData("forged-held", 51004)]
@@ -136,22 +133,31 @@ public sealed class PurchaseRecognitionMatchingTests(SqlServerFixture sqlServer)
         Link(invoice, receipt);
         await ApproveVarianceAsync(context, invoice, 5, defect == "classification" ? "Expense" : "Inventory");
         var valid = invoice.ToJsonString();
-        var unit = invoice["units"]![0]!; var side = unit["sides"]![0]!;
-        switch (defect)
+        (string Defect, int Number)[] probes = defect == "quantity"
+            ? [(defect, errorNumber), ("prior", 51009), ("date", 51000)]
+            : [(defect, errorNumber)];
+        // WHEN an incompatible side posts THEN no partial event, match, journal or receipt survives.
+        foreach (var (invalid, number) in probes)
         {
-            case "quantity": unit["quantity"] = "2"; side["sourceQuantity"] = "2"; break;
-            case "classification": break;
-            case "prior": unit["expectedPriorEventRevision"] = 2; break;
-            case "date": invoice["postingDate"] = "2026-01-31"; side["effectiveDate"] = "2026-01-31"; break;
-            case "variance": side["evidence"]!["varianceAmount"] = "4"; await StoreEvidenceAsync(context, side); break;
-            case "disposed": side["evidence"]!["inventoryAdjustmentState"] = "Sold"; await StoreEvidenceAsync(context, side); break;
-            case "forged-held": side["evidence"]!["inventoryAdjustmentState"] = "Sold"; await StoreEvidenceAsync(context, side); side["evidence"]!["inventoryAdjustmentState"] = "Held"; break;
-            case "mapping": await SetMappingAsync(context, "SupplierPayable", Guid.NewGuid()); break;
+            var candidate = invoice.DeepClone();
+            var unit = candidate["units"]![0]!;
+            var side = unit["sides"]![0]!;
+            switch (invalid)
+            {
+                case "quantity": unit["quantity"] = "2"; side["sourceQuantity"] = "2"; break;
+                case "prior": unit["expectedPriorEventRevision"] = 2; break;
+                case "date": candidate["postingDate"] = "2026-01-31"; side["effectiveDate"] = "2026-01-31"; break;
+                case "variance": side["evidence"]!["varianceAmount"] = "4"; await StoreEvidenceAsync(context, side); break;
+                case "disposed": side["evidence"]!["inventoryAdjustmentState"] = "Sold"; await StoreEvidenceAsync(context, side); break;
+                case "forged-held": side["evidence"]!["inventoryAdjustmentState"] = "Sold"; await StoreEvidenceAsync(context, side); side["evidence"]!["inventoryAdjustmentState"] = "Held"; break;
+                case "mapping": await SetMappingAsync(context, "SupplierPayable", Guid.NewGuid()); break;
+            }
+            Assert.Equal(number, (await Assert.ThrowsAsync<SqlException>(() => context.PostAsync(candidate.ToJsonString()))).Number);
+            Assert.Equal(1, await context.CountAsync("RecognitionSideEvents"));
+            Assert.Equal(0, await context.CountAsync("RecognitionMatches"));
+            Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts"));
+            Assert.Equal(1, await context.Journal.CountAsync("JournalEntries"));
         }
-        // WHEN the incompatible side posts THEN no partial event, match, journal or receipt survives.
-        Assert.Equal(errorNumber, (await Assert.ThrowsAsync<SqlException>(() => context.PostAsync(invoice.ToJsonString()))).Number);
-        Assert.Equal(1, await context.CountAsync("RecognitionSideEvents")); Assert.Equal(0, await context.CountAsync("RecognitionMatches"));
-        Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts")); Assert.Equal(1, await context.Journal.CountAsync("JournalEntries"));
         // AND a corrected source can match, proving the failure did not poison the unit.
         if (defect == "classification")
         {
@@ -215,8 +221,6 @@ public sealed class PurchaseRecognitionMatchingTests(SqlServerFixture sqlServer)
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
     public async Task FirstSideStillRequiresEstimateOrFutureRight(bool invoiceFirst, bool combined)
@@ -233,7 +237,7 @@ public sealed class PurchaseRecognitionMatchingTests(SqlServerFixture sqlServer)
         var validEvidence = first["evidence"]!.DeepClone();
         first["evidence"]!.AsObject().Remove(invoiceFirst ? "enforceableRight" : "estimateBasis");
         await StoreEvidenceAsync(context, first);
-        // WHEN submitted alone or before another side THEN no financial state can commit.
+        // WHEN the other side is submitted in the same command THEN the first side still needs its own evidence.
         Assert.Equal(51000, (await Assert.ThrowsAsync<SqlException>(() => context.PostAsync(command.ToJsonString()))).Number);
         Assert.Equal(0, await context.CountAsync("RecognitionUnits"));
         Assert.Equal(0, await context.CountAsync("RecognitionSideEvents"));

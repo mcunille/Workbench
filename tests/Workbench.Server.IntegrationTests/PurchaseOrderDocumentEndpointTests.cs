@@ -15,33 +15,6 @@ namespace Workbench.Server.IntegrationTests;
 public sealed class PurchaseOrderDocumentEndpointTests(SqlServerFixture sqlServer)
 {
     [Fact]
-    public async Task OrderedPurchaseExposesPrivateEmptyDocumentCollection()
-    {
-        // GIVEN an authenticated owner with a saved draft.
-        await using var app = await AuthTestApplication.CreateAsync(sqlServer);
-        using var storage = new TestStorage();
-        await using var factory = app.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-        { services.RemoveAll<IBlobStore>(); services.AddSingleton<IBlobStore>(storage.Store); }));
-        using var client = factory.CreateClient(); await LoginAsync(client);
-        var draft = DraftOrderPricingTests.Empty with { SupplierName = "Supplier", Entries = [DraftOrderPricingTests.Line with { Description = "Sapphire" }] };
-        var created = await SendAsync(client, HttpMethod.Post, "/api/beta/purchase-order-drafts", new CreateDraftOrderRequest(Guid.NewGuid(), draft));
-        var saved = (await created.Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
-        var path = $"/api/beta/purchase-orders/{saved.DraftOrderId}/documents";
-        // WHEN documents are requested before commitment THEN draft planning does not accept paperwork.
-        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync(path)).StatusCode);
-        await SendAsync(client, HttpMethod.Post, $"/api/beta/purchase-order-drafts/{saved.DraftOrderId}/commit", new { requestId = Guid.NewGuid(), expectedVersion = saved.SavedVersion, orderDate = "2026-09-18" });
-        // WHEN the owner opens ordered purchase documents THEN the collection and current order version are returned privately.
-        var response = await client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Empty(body.GetProperty("documents").EnumerateArray());
-        Assert.Equal(8, Convert.FromBase64String(body.GetProperty("orderVersion").GetString()!).Length);
-        Assert.True(response.Headers.CacheControl?.NoStore);
-        // AND another tenant cannot discover its documents.
-        using var other = factory.CreateClient(); await LoginAsync(other, "other@example.com");
-        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(path)).StatusCode);
-    }
-    [Fact]
     public async Task RejectionCorrectionAndRemovalNeverOverwriteOrDuplicateDocuments()
     {
         // GIVEN an ordered purchase with a validated receipt.
@@ -55,8 +28,19 @@ public sealed class PurchaseOrderDocumentEndpointTests(SqlServerFixture sqlServe
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/beta/purchase-orders/{Guid.NewGuid()}/documents")).StatusCode);
         await LoginAsync(client);
-        var context = await CreateOrderedAsync(client);
+        var context = await CreateOrderedAsync(client, async draft =>
+        {
+            using var beforeCommit = await client.GetAsync($"/api/beta/purchase-orders/{draft.DraftOrderId}/documents");
+            Assert.Equal(HttpStatusCode.Conflict, beforeCommit.StatusCode);
+        });
         var path = $"/api/beta/purchase-orders/{context.DraftOrderId}/documents";
+        using var empty = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        Assert.True(empty.Headers.CacheControl?.NoStore);
+        var emptyList = (await empty.Content.ReadFromJsonAsync<PurchaseOrderDocumentsResponse>())!;
+        Assert.Empty(emptyList.Documents);
+        Assert.Equal(context.SavedVersion, emptyList.OrderVersion);
+        Assert.Equal(8, Convert.FromBase64String(emptyList.OrderVersion).Length);
         var bytes = DocumentValidatorTests.Pdf();
         var requestId = Guid.NewGuid();
 
@@ -116,11 +100,12 @@ public sealed class PurchaseOrderDocumentEndpointTests(SqlServerFixture sqlServe
         internal TestStorage(string alias = "filesystem") { Directory.CreateDirectory(root); Store = new(root, alias); }
         public void Dispose() => Directory.Delete(root, true);
     }
-    internal static async Task<SaveDraftOrderResponse> CreateOrderedAsync(HttpClient client)
+    internal static async Task<SaveDraftOrderResponse> CreateOrderedAsync(HttpClient client, Func<SaveDraftOrderResponse, Task>? beforeCommit = null)
     {
         var draft = DraftOrderPricingTests.Empty with { SupplierName = "Supplier", Entries = [DraftOrderPricingTests.Line with { Description = "Sapphire" }] };
         var created = await SendAsync(client, HttpMethod.Post, "/api/beta/purchase-order-drafts", new CreateDraftOrderRequest(Guid.NewGuid(), draft));
         var saved = (await created.Content.ReadFromJsonAsync<SaveDraftOrderResponse>())!;
+        if (beforeCommit is not null) await beforeCommit(saved);
         var committed = await SendAsync(client, HttpMethod.Post, $"/api/beta/purchase-order-drafts/{saved.DraftOrderId}/commit", new { requestId = Guid.NewGuid(), expectedVersion = saved.SavedVersion, orderDate = "2026-09-18" });
         Assert.Equal(HttpStatusCode.OK, committed.StatusCode);
         var result = await committed.Content.ReadFromJsonAsync<JsonElement>();

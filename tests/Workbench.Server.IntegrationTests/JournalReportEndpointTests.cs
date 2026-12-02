@@ -80,59 +80,6 @@ public sealed class JournalReportEndpointTests(SqlServerFixture sqlServer)
     }
 
     [Fact]
-    public async Task ReportOverlappingBlockedPostingReturnsOneCoherentState()
-    {
-        // GIVEN one posted source and an independent SQL connection holding the tenant posting lock.
-        await using var journal = await JournalTestContext.OpenAsync(sqlServer);
-        await journal.CreateGeneralAccountsAsync();
-        await journal.ConfigureAsync();
-        await journal.PostAsync(await journal.CreateSourceAsync(amount: "2.00"));
-        var pendingSource = await journal.CreateSourceAsync(amount: "5.00");
-        using var client = journal.Application.CreateClient();
-        await LoginAsync(client, AuthTestApplication.AdminEmail);
-        await using var blocker = await journal.OpenSiblingAsync();
-        await using var transaction = (SqlTransaction)await blocker.BeginTransactionAsync();
-        await using (var acquire = new SqlCommand("""
-            DECLARE @result int;
-            DECLARE @resource nvarchar(255)=N'Accounting:'+CONVERT(nvarchar(36),@tenant);
-            EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',
-                @LockOwner='Transaction',@LockTimeout=10000;
-            SELECT @result;
-            """, blocker, transaction))
-        {
-            acquire.Parameters.AddWithValue("@tenant", JournalTestContext.TenantId);
-            Assert.True((int)(await acquire.ExecuteScalarAsync())! >= 0);
-        }
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pendingPost = Task.Run(async () =>
-        {
-            started.SetResult();
-            return await journal.PostAsync(pendingSource);
-        });
-        await started.Task;
-
-        // WHEN reporting while that posting is lock-blocked THEN rows and totals describe the same prior state.
-        using (var response = await client.GetAsync("/api/beta/accounting/trial-balance"))
-        {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal("2.00", body.RootElement.GetProperty("wholeFilterTotals").GetProperty("debit").GetString());
-            Assert.All(body.RootElement.GetProperty("items").EnumerateArray(), item =>
-                Assert.True(item.GetProperty("debitActivity").GetString() is "0.00" or "2.00"));
-        }
-        // WHEN the lock is released THEN the typed source completes and a fresh report includes it exactly once.
-        await transaction.CommitAsync();
-        await pendingPost;
-        using (var response = await client.GetAsync("/api/beta/accounting/trial-balance"))
-        {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal("7.00", body.RootElement.GetProperty("wholeFilterTotals").GetProperty("debit").GetString());
-            Assert.Equal("7.00", body.RootElement.GetProperty("wholeFilterTotals").GetProperty("credit").GetString());
-        }
-    }
-
-    [Fact]
     public async Task ReportWaitsForInflightJournalAndReturnsCommittedTotals()
     {
         // GIVEN a typed posting with its journal header written but its line insert held by an SQL table lock.

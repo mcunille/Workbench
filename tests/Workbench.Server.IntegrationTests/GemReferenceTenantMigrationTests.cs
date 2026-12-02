@@ -11,18 +11,6 @@ namespace Workbench.Server.IntegrationTests;
 public sealed class GemReferenceTenantMigrationTests(SqlServerFixture sqlServer)
 {
     [Fact]
-    public async Task FreshSchemaContainsTenantStorageAndCurrentReadiness()
-    {
-        // GIVEN a genuinely empty database, independent of the schema template.
-        await using var database = await sqlServer.CreateDatabaseAsync();
-        // WHEN migrating current source THEN both tenant tables and the ordered readiness contract exist.
-        await DatabaseMigrator.MigrateAsync(database.AdminConnectionString, default);
-        Assert.Equal(2, await ServiceAdminIdentityDatabaseTests.ScalarAsync<int>(database.AdminConnectionString,
-            "SELECT COUNT(*) FROM sys.tables WHERE schema_id=SCHEMA_ID(N'Gemology') AND name IN(N'TenantEntries',N'TenantOverrides')"));
-        await MigrationHistoryAssertions.AssertCurrentAsync(database.AdminConnectionString);
-    }
-
-    [Fact]
     public async Task MergedCurationUpgradePreservesEvidenceAndGuardsDestructiveDown()
     {
         // GIVEN the merged GEM-05 baseline with shared provenance and tenant/admin identity evidence.

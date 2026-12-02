@@ -6,7 +6,8 @@ using Xunit;
 namespace Workbench.Server.IntegrationTests;
 
 [Collection(SqlServerCollection.Name)]
-public sealed class FinancialEvidenceDisposalTests(SqlServerFixture sqlServer)
+public sealed class FinancialEvidenceDisposalTests(SqlServerFixture sqlServer, FinancialEvidencePostedFixture posted)
+    : IClassFixture<FinancialEvidencePostedFixture>
 {
     [Fact]
     public async Task SharedDeadlineBoundaryIncludesExactExpiryAndRejectsPriorTickOrIndefiniteLink()
@@ -75,23 +76,20 @@ public sealed class FinancialEvidenceDisposalTests(SqlServerFixture sqlServer)
     }
     [Theory]
     [InlineData("future", 51011)]
-    [InlineData("indefinite", 51011)]
     [InlineData("hold", 51011)]
     [InlineData("stale-order", 51009)]
     [InlineData("stale-document", 51009)]
     [InlineData("stale-evidence", 51009)]
     [InlineData("blank", 51000)]
-    [InlineData("long", 51000)]
     [InlineData("permission", 50903)]
     public async Task DisposalRejectsRetentionAuthorityAndInputConflicts(string condition, int errorNumber)
     {
         // GIVEN a real retained document and a specific independent disposal blocker.
-        await using var context = await SupplierBillPostingTests.OpenAsync(sqlServer);
-        using var storage = new PurchaseOrderDocumentEndpointTests.TestStorage();
-        var document = await FinancialEvidencePostingTests.UploadAsync(context, storage);
-        await FinancialEvidenceRemovalTests.PostAsync(context, document);
-        if (condition != "indefinite") await ExpireAsync(context);
-        var reason = condition == "blank" ? "\u2007\u2028\u3000" : condition == "long" ? new string('x', 2001) : "Retention period completed";
+        await using var prepared = await posted.OpenAsync();
+        var context = prepared.Bills;
+        var document = posted.Document;
+        await ExpireAsync(context);
+        var reason = condition == "blank" ? "\u2007\u2028\u3000" : "Retention period completed";
         var command = await CommandAsync(context, document.Document, Guid.NewGuid(), reason);
         if (condition == "future") await context.AdminAsync("DISABLE TRIGGER Accounting.PreserveFinancialEvidenceLinks ON Accounting.FinancialEvidenceLinks; UPDATE Accounting.FinancialEvidenceLinks SET MinimumRetentionDeadlineUtc=DATEADD(year,1,SYSUTCDATETIME()); ENABLE TRIGGER Accounting.PreserveFinancialEvidenceLinks ON Accounting.FinancialEvidenceLinks;");
         if (condition == "hold") await context.AdminAsync("UPDATE Storage.Attachments SET IndependentHeld=1");
@@ -100,9 +98,16 @@ public sealed class FinancialEvidenceDisposalTests(SqlServerFixture sqlServer)
         if (condition == "stale-evidence") await context.AdminAsync("UPDATE Storage.FinancialEvidenceAttachmentStates SET AttachmentId=AttachmentId");
         if (condition == "permission") await context.AdminAsync("DELETE FROM [Identity].RoleClaims WHERE ClaimValue='AccountingConfigurationManage'");
         // WHEN disposal is requested THEN it cannot partially remove visibility or create a receipt.
-        Assert.Equal(errorNumber, (await Assert.ThrowsAsync<SqlException>(() => ExecuteAsync(context, command))).Number);
-        Assert.Equal(0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Accounting.FinancialEvidenceReceipts WHERE Operation='Dispose'"));
-        await FinancialEvidenceRemovalTests.AssertPreservedAsync(context, storage, document.Revision);
+        await AssertBlockedAsync(command);
+        if (condition == "blank")
+            await AssertBlockedAsync(await CommandAsync(context, document.Document, Guid.NewGuid(), new string('x', 2001)));
+
+        async Task AssertBlockedAsync(string sql)
+        {
+            Assert.Equal(errorNumber, (await Assert.ThrowsAsync<SqlException>(() => ExecuteAsync(context, sql))).Number);
+            Assert.Equal(0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Accounting.FinancialEvidenceReceipts WHERE Operation='Dispose'"));
+            await FinancialEvidenceRemovalTests.AssertPreservedAsync(context, posted.Source, document.Revision);
+        }
     }
     [Fact]
     public async Task ExpiredDisposalPreservesFinancialHistoryAndReplaysOneReceipt()

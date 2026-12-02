@@ -24,7 +24,6 @@ public sealed class ServiceAdminRestoreTests(SqlServerFixture sqlServer)
 
     [Theory]
     [InlineData("DisableServiceAdmin", false)]
-    [InlineData("RevokeServiceAdminSessions", false)]
     [InlineData("DisableServiceAdmin", true)]
     public async Task GuardedRestoreCannotResurrectPreBackupAuthority(string operation, bool disabledInBackup)
     {

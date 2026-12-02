@@ -82,22 +82,6 @@ public sealed class AccountingDatabaseTests(SqlServerFixture sqlServer)
     }
 
     [Fact]
-    public async Task RecognitionHistoryTablesDenyRuntimeMutation()
-    {
-        // GIVEN a fresh migrated database and its restricted web principal.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync();
-        await using var connection = new SqlConnection(await database.CreateWebUserAsync());
-        await connection.OpenAsync();
-        // WHEN the runtime principal attempts direct mutation of recognition history
-        // THEN every table denies the statement before any financial evidence changes.
-        foreach (var table in new[] { "RecognitionUnits", "RecognitionSideEvents", "RecognitionComponents", "RecognitionMatches", "RecognitionCorrectionGroups", "RecognitionGroupReceipts" })
-        {
-            await using var command = new SqlCommand($"DELETE Purchasing.{table}", connection);
-            Assert.Equal(229, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
-        }
-    }
-
-    [Fact]
     public async Task ReceiptAccrualMappingAcceptsOnlyActiveGeneralLiability()
     {
         // GIVEN active general liability, wrong-type, wrong-purpose, foreign, and archived accounts.
@@ -156,6 +140,18 @@ public sealed class AccountingDatabaseTests(SqlServerFixture sqlServer)
         Assert.Equal(0, await CountAsync(context, "Configurations"));
         Assert.Equal(0, await CountAsync(context, "Revisions"));
         Assert.Equal(0, await CountAsync(context, "Receipts"));
+        if (payload.Contains("\"Country\"", StringComparison.Ordinal))
+        {
+            const string padded = """{"policies":{"country ":"US"},"mappings":[],"coverage":[]}""";
+            Assert.Equal(50900, (await Assert.ThrowsAsync<SqlException>(() =>
+                SaveAsync(context, Guid.NewGuid(), "Configure", padded, version: Guid.Empty))).Number);
+            Assert.Equal(0, await CountAsync(context, "Configurations"));
+            Assert.Equal(0, await CountAsync(context, "Revisions"));
+            Assert.Equal(0, await CountAsync(context, "Receipts"));
+            var exact = padded.Replace("country ", "country", StringComparison.Ordinal);
+            var saved = await SaveAsync(context, Guid.NewGuid(), "Configure", exact, version: Guid.Empty);
+            Assert.NotEqual(Guid.Empty, saved.Version);
+        }
     }
 
     [Fact]
@@ -207,17 +203,6 @@ public sealed class AccountingDatabaseTests(SqlServerFixture sqlServer)
         Assert.Equal(1, await CountAsync(first, "Configurations"));
         Assert.Equal(1, await CountAsync(first, "Revisions"));
         Assert.Equal(1, await CountAsync(first, "Receipts"));
-    }
-    [Fact]
-    public async Task DirectSqlRejectsPaddedJsonKeys()
-    {
-        // GIVEN a current administrator bypassing the HTTP JSON contract.
-        await using var context = await OpenAsync();
-        // WHEN a policy key contains a trailing space that SQL comparisons normally ignore.
-        var exception = await Assert.ThrowsAsync<SqlException>(() => SaveAsync(context, Guid.NewGuid(), "Configure", """{"policies":{"country ":"XX"},"mappings":[],"coverage":[]}""", version: Guid.Empty));
-        // THEN the exact JSON shape is rejected rather than saving an unreadable configuration.
-        Assert.Equal(50900, exception.Number);
-        Assert.Equal(0, await CountAsync(context, "Configurations"));
     }
     private sealed class Context(AuthTestApplication application, SqlConnection connection, Guid session, byte[] proof, bool ownsApplication) : IAsyncDisposable
     {

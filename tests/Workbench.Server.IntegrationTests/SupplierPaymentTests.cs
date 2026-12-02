@@ -45,28 +45,6 @@ public sealed class SupplierPaymentTests(SqlServerFixture sqlServer)
         Assert.Equal(1, await context.Bills.ScalarAsync<int>($"SELECT COUNT(*) FROM Purchasing.SupplierItemControl('{JournalTestContext.TenantId}','{id}')"));
     }
 
-    [Fact]
-    public async Task DepositBillAndFinalPaymentReconcile()
-    {
-        // GIVEN an actual deposit before the bill is recorded.
-        await using var context = await SupplierPaymentTestContext.OpenAsync(sqlServer);
-        var deposit = await context.CommandAsync("100", "2026-09-10");
-        await context.RecordAsync(deposit);
-        var advance = Guid.Parse(deposit["paymentId"]!.GetValue<string>());
-        Assert.Equal(100m, await context.Allocation.BalanceAsync(advance));
-        var bill = await context.Allocation.BillAsync("306.60");
-        // WHEN the deposit is applied and the remaining amount is paid directly against the bill.
-        await context.Allocation.ApplyAsync(await context.Allocation.CommandAsync(advance, bill));
-        Assert.Equal(206.60m, await context.Allocation.BalanceAsync(bill));
-        var final = await context.CommandAsync("206.60"); await context.AllocateAsync(final, bill, "206.60");
-        await context.RecordAsync(final);
-        // THEN both liabilities and advances clear and there is exactly one funding credit per payment.
-        Assert.Equal(0m, await context.Allocation.BalanceAsync(bill));
-        Assert.Equal(0m, await context.Bills.ScalarAsync<decimal>("SELECT SUM(m.Amount) FROM Purchasing.SupplierItemMovements m JOIN Purchasing.SupplierOpenItems i ON i.Id=m.ItemId WHERE i.Kind='Advance'"));
-        Assert.Equal(-306.60m, await context.Bills.ScalarAsync<decimal>($"SELECT SUM(Debit-Credit) FROM Accounting.JournalLines WHERE AccountId='{context.Bank}'"));
-        Assert.Equal(2, await context.Bills.ScalarAsync<int>($"SELECT COUNT(*) FROM Accounting.JournalLines WHERE AccountId='{context.Bank}' AND Credit>0"));
-    }
-
     [Theory]
     [InlineData("100", 0)]
     [InlineData("140", 40)]

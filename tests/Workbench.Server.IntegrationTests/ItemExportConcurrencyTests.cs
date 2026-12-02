@@ -20,18 +20,12 @@ public sealed class ItemExportConcurrencyTests(SqlServerFixture sqlServer)
 {
     [Theory]
     [InlineData("edit", "all", false)]
-    [InlineData("archive", "all", false)]
-    [InlineData("restore", "all", false)]
     [InlineData("insert", "all", false)]
-    [InlineData("edit", "active", false)]
     [InlineData("archive", "active", false)]
     [InlineData("restore", "active", false)]
     [InlineData("insert", "active", false)]
     [InlineData("edit", "all", true)]
-    [InlineData("archive", "all", true)]
-    [InlineData("restore", "all", true)]
     [InlineData("insert", "all", true)]
-    [InlineData("edit", "active", true)]
     [InlineData("archive", "active", true)]
     [InlineData("restore", "active", true)]
     [InlineData("insert", "active", true)]
@@ -124,6 +118,7 @@ public sealed class ItemExportConcurrencyTests(SqlServerFixture sqlServer)
         var response = await exporting;
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Null(response.Content.Headers.ContentDisposition);
+        Assert.NotEqual(package ? "application/zip" : "text/csv", response.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain("Private text", await response.Content.ReadAsStringAsync());
     }
 

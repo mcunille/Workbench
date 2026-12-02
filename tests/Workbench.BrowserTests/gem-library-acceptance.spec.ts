@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from './diagnostic-fixture';
 import { useAuthenticatedSession } from './auth-fixture';
 import { captureEvidence } from './evidence-fixture';
-import { createThroughUi, publishThroughUi, signInAdmin } from './service-admin-fixture';
+import { createThroughUi, library, publishThroughUi, signInAdmin } from './service-admin-fixture';
 
 test('published admin draft flows through tenant browse, addition, customization and reset with tenant isolation', async ({ page, browser }) => {
   // GIVEN separate service-admin and tenant browser authorities and a new sourced draft.
@@ -14,6 +14,8 @@ test('published admin draft flows through tenant browse, addition, customization
     await signInAdmin(admin);
     await useAuthenticatedSession(page);
     await useAuthenticatedSession(other, 'secondary', 'auth');
+    await page.goto(library);
+    await expect(page.getByRole('heading', { name: 'Service-admin sign in' })).toBeVisible();
     const name = `Synthetic release acceptance ${randomUUID().slice(0, 8)}`;
     const draft = await createThroughUi(admin, name);
     await search(page, name);
@@ -63,6 +65,7 @@ test('published admin draft flows through tenant browse, addition, customization
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(page.getByRole('heading', { name: additionName, exact: true })).toBeVisible();
     const privatePath = new URL(page.url()).pathname;
+    expect(privatePath).toMatch(/^\/gem-reference\/tenant\/[a-f0-9-]{36}$/);
     await page.reload();
     await expect(page.getByRole('heading', { name: additionName, exact: true })).toBeVisible();
     await search(other, additionName);

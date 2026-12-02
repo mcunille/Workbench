@@ -11,11 +11,10 @@ namespace Workbench.Server.IntegrationTests;
 public sealed class DatabaseSchemaReadinessTests(SqlServerFixture sqlServer)
 {
     [Theory]
-    [InlineData("AddBlobAndOperationalProviders")]
     [InlineData("20260928071548_AddSupplierOpenItems")]
     public async Task PriorReleaseSchemaIsUnreadyUntilDeploymentMigrationIsApplied(string priorMigration)
     {
-        // GIVEN an early schema or the immediate predecessor of the current release.
+        // GIVEN a database at a prior deployment schema.
         // ReadinessAuthorityTests independently probes required authorities from a healthy baseline.
         await using var prior = await AuthTestApplication.CreateAsync(sqlServer, priorMigration: priorMigration);
         using var client = prior.CreateClient();

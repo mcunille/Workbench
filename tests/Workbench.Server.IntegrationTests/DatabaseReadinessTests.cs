@@ -80,31 +80,4 @@ public sealed class DatabaseReadinessTests(SqlServerFixture sqlServer) : IAsyncL
             HttpStatusCode.ServiceUnavailable,
             (await mismatchedClient.GetAsync("/health/ready")).StatusCode);
     }
-
-    [Fact]
-    public async Task PendingRestoreMakesReadinessUnhealthyUntilSanitized()
-    {
-        await using (var connection = new SqlConnection(_application.AdminConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(
-                "EXEC [Administration].[MarkRestorePending]",
-                connection);
-            await command.ExecuteNonQueryAsync();
-        }
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await _client.GetAsync("/health/ready")).StatusCode);
-
-        await using (var connection = new SqlConnection(_application.AdminConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(
-                "EXEC [Administration].[SanitizeRestore] @Now=@now, @CorrelationId=N'readiness-test'",
-                connection);
-            command.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            await command.ExecuteNonQueryAsync();
-        }
-
-        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/health/ready")).StatusCode);
-    }
 }

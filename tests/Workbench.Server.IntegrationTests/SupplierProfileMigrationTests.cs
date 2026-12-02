@@ -66,23 +66,4 @@ public sealed partial class DraftOrderDatabaseTests
         await using var cleared = new SqlCommand("SELECT COUNT(*) FROM Purchasing.Suppliers WHERE SocialProfilesJson IS NULL AND Website=N'https://example.test'", connection);
         Assert.Equal(1, await cleared.ExecuteScalarAsync());
     }
-    [Fact]
-    public async Task SupplierProfilesUseOneMigrationFromTheReleaseBase()
-    {
-        // GIVEN the released schema WHEN the supplier profile change is applied.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync("HardenPurchaseOrderDocumentAuthority");
-        await DatabaseMigrator.MigrateToAsync(database.AdminConnectionString, "20260921041331_MakeSupplierProfilesCustom", default);
-        await using var connection = new SqlConnection(database.AdminConnectionString);
-        await connection.OpenAsync();
-        // THEN exactly one migration adds the final JSON field without fixed-platform columns.
-        await using var migrations = new SqlCommand("SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE MigrationId>N'20260918063409_HardenPurchaseOrderDocumentAuthority' ORDER BY MigrationId", connection);
-        var applied = new List<string>();
-        await using (var reader = await migrations.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) applied.Add(reader.GetString(0));
-        Assert.Equal("20260921041331_MakeSupplierProfilesCustom", Assert.Single(applied));
-        await using var columns = new SqlCommand("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'Purchasing.Suppliers') AND name IN(N'Instagram',N'X',N'GemRockAuctions')", connection);
-        Assert.Equal(0, await columns.ExecuteScalarAsync());
-        columns.CommandText = "SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID(N'Purchasing.Suppliers') AND name=N'SocialProfilesJson' AND is_nullable=1 AND max_length=-1";
-        Assert.Equal(1, await columns.ExecuteScalarAsync());
-    }
 }

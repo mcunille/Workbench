@@ -36,20 +36,6 @@ public sealed class GemReferenceCurationMigrationTests(SqlServerFixture sqlServe
         }
     }
 
-    [Fact]
-    public async Task CommandsRejectMissingServiceAdminAuthority()
-    {
-        // GIVEN a web connection with no service-admin session.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync();
-        await using var connection = new SqlConnection(await database.CreateWebUserAsync());
-        await connection.OpenAsync();
-        // WHEN calling draft reads directly THEN account/session IDs do not manufacture authority.
-        await using var command = new SqlCommand("EXEC Gemology.ReadDrafts @AccountId=@account,@SessionId=@session", connection);
-        command.Parameters.AddWithValue("@account", Guid.NewGuid());
-        command.Parameters.AddWithValue("@session", Guid.NewGuid());
-        Assert.Equal(50041, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
-    }
-
     [Theory]
     [InlineData("disabled")]
     [InlineData("revoked")]
@@ -82,6 +68,13 @@ public sealed class GemReferenceCurationMigrationTests(SqlServerFixture sqlServe
         command.Parameters.AddWithValue("@account", state == "substitution" ? Guid.NewGuid() : AuthTestApplication.ServiceAdminId);
         command.Parameters.AddWithValue("@session", session);
         Assert.Equal(50041, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
+        if (state == "substitution")
+        {
+            // A nonexistent session paired with the actual account must also be denied.
+            command.Parameters["@account"].Value = AuthTestApplication.ServiceAdminId;
+            command.Parameters["@session"].Value = Guid.NewGuid();
+            Assert.Equal(50041, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);
+        }
     }
 
     [Theory]

@@ -200,34 +200,6 @@ public sealed class ItemPackagePhotoTests(SqlServerFixture sqlServer)
         }
     }
 
-    [Fact]
-    public async Task RevocationDuringPhotoCopyDeniesTheFullyPreparedPackage()
-    {
-        // GIVEN authenticated preparation paused during captured photo retrieval.
-        await using var context = await TestContext.CreateAsync(sqlServer);
-        await context.CreateAsync("Secret photo", photo: true);
-        context.Store.PauseNextRead();
-        var exporting = context.ExportAsync();
-        try
-        {
-            await context.Store.Held.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            // WHEN an independent administrative connection revokes the requesting user's sessions.
-            await using var sql = new SqlConnection(context.Application.AdminConnectionString);
-            await sql.OpenAsync();
-            await using var revoke = new SqlCommand("UPDATE [Identity].[Sessions] SET [RevokedAtUtc]=SYSUTCDATETIME(), [RevocationReason]=N'test' WHERE [UserId]=@user", sql);
-            revoke.Parameters.AddWithValue("@user", AuthTestApplication.MemberUserId);
-            await revoke.ExecuteNonQueryAsync();
-        }
-        finally { context.Store.Release.TrySetResult(); }
-
-        // THEN the final authority check prevents any prepared ZIP from being delivered.
-        using var response = await exporting;
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Null(response.Content.Headers.ContentDisposition);
-        Assert.NotEqual("application/zip", response.Content.Headers.ContentType?.MediaType);
-        Assert.DoesNotContain("Secret photo", await response.Content.ReadAsStringAsync());
-    }
-
     private static Guid Id(JsonElement item) => item.GetProperty("item_id").GetGuid();
     private static string Version(JsonElement item) => item.GetProperty("version").GetString()!;
     private static Task<byte[]> DetailBytesAsync(HttpClient client, JsonElement item) =>

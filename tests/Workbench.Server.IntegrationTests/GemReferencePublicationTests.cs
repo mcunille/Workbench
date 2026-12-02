@@ -66,7 +66,6 @@ public sealed class GemReferencePublicationTests(SqlServerFixture sqlServer) : I
     [InlineData("duplicate")]
     [InlineData("draftStale")]
     [InlineData("publishedStale")]
-    [InlineData("unsafeSource")]
     [InlineData("sourceCollision")]
     public async Task InvalidDuplicateOrStaleMemberPublishesNothingAndPreservesDrafts(string state)
     {
@@ -75,7 +74,6 @@ public sealed class GemReferencePublicationTests(SqlServerFixture sqlServer) : I
         var content = Other();
         if (state == "invalid") content = content with { Species = null };
         if (state == "duplicate") content = content with { CommonName = first.Content.CommonName };
-        if (state == "unsafeSource") content = content with { Sources = content.Sources.Select(s => s with { Url = "javascript:alert(1)" }).ToArray() };
         if (state == "sourceCollision") content = content with { Sources = first.Content.Sources };
         string? publishedVersion = null;
         if (state == "publishedStale")

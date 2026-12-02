@@ -130,7 +130,19 @@ public sealed class PurchaseRecognitionSecurityTests(SqlServerFixture sqlServer)
         // GIVEN the real web principal in a disposable database.
         await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer);
         // WHEN bypassing the source adapter or modifying stored evidence THEN SQL denies access.
-        foreach (var sql in new[] { "EXEC Purchasing.PostRecognition NULL,NULL,NULL,NULL,NULL", "EXEC Purchasing.CorrectRecognition NULL,NULL,NULL,NULL,NULL", "INSERT Purchasing.RecognitionUnits(Id) VALUES(NEWID())", "DELETE Purchasing.RecognitionSideEvents", "UPDATE Purchasing.RecognitionGroupReceipts SET ResultJson='{}'" })
+        foreach (var sql in new[]
+        {
+            "EXEC Purchasing.PostRecognition NULL,NULL,NULL,NULL,NULL",
+            "EXEC Purchasing.CorrectRecognition NULL,NULL,NULL,NULL,NULL",
+            "INSERT Purchasing.RecognitionUnits(Id) VALUES(NEWID())",
+            "DELETE Purchasing.RecognitionUnits",
+            "DELETE Purchasing.RecognitionSideEvents",
+            "DELETE Purchasing.RecognitionComponents",
+            "DELETE Purchasing.RecognitionMatches",
+            "DELETE Purchasing.RecognitionCorrectionGroups",
+            "DELETE Purchasing.RecognitionGroupReceipts",
+            "UPDATE Purchasing.RecognitionGroupReceipts SET ResultJson='{}'"
+        })
         {
             await using var command = new SqlCommand(sql, context.Connection);
             Assert.Equal(229, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync())).Number);

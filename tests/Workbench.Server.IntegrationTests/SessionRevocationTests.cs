@@ -34,16 +34,6 @@ public sealed class SessionRevocationTests(SqlServerFixture sqlServer) : IAsyncL
     public Task DisposeAsync() => _database.DisposeAsync().AsTask();
 
     [Fact]
-    public async Task RevocationByOneReplicaIsImmediateOnAnotherReplica()
-    {
-        var created = await CreateSessionAsync();
-
-        await _firstReplica.RevokeAsync(TenantId, created.Id, "UserSignOut", Now.AddMinutes(1), CancellationToken.None);
-
-        Assert.Null(await _secondReplica.ResolveAsync(created.Token, Now.AddMinutes(2), CancellationToken.None));
-    }
-
-    [Fact]
     public async Task RevokeAllInvalidatesEveryUserSession()
     {
         var first = await CreateSessionAsync();

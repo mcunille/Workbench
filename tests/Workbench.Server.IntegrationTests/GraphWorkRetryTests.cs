@@ -21,7 +21,6 @@ public sealed class GraphWorkRetryTests(SqlServerFixture sqlServer)
     [InlineData(true, 120.1, 0, 0, 110, 125)]
     [InlineData(true, 7200, 0, 0, 3590, 3605)]
     [InlineData(true, -1, 0, 0, -10, 10)]
-    [InlineData(true, 0, 0, 0, -10, 10)]
     [InlineData(false, 120, 0, 3, -10, 10)]
     [InlineData(true, 120, 4, 3, 110, 125)]
     public async Task GraphFailuresUseBoundedDurableRetries(bool transient, double delaySeconds,

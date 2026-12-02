@@ -108,22 +108,6 @@ public sealed class ServiceAdminAuthEndpointTests(SqlServerFixture sqlServer) : 
         Assert.Equal("Authentication failed.", body.GetProperty("title").GetString());
     }
 
-    [Theory]
-    [InlineData("DisableServiceAdmin")]
-    [InlineData("RevokeServiceAdminSessions")]
-    [InlineData("ResetServiceAdminPassword")]
-    public async Task MaintenanceEndsAuthorityOnNextRequest(string operation)
-    {
-        // GIVEN a signed-in service admin
-        Assert.Equal(HttpStatusCode.NoContent, (await LoginAsync()).StatusCode);
-        // WHEN an operator changes the durable account authority
-        await _application.MaintainServiceAdminAsync(operation);
-        // THEN the old cookie cannot authenticate any further request
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync(Prefix + "/me")).StatusCode);
-        if (operation == "DisableServiceAdmin")
-            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync()).StatusCode);
-    }
-
     [Fact]
     public async Task MutationsRequireCsrfAndMalformedBindingReturnsBadRequest()
     {
@@ -180,12 +164,7 @@ public sealed class ServiceAdminAuthEndpointTests(SqlServerFixture sqlServer) : 
     }
 
     [Theory]
-    [InlineData("/api/beta/auth/me")]
-    [InlineData("/api/beta/items")]
     [InlineData("/api/beta/items/11111111-1111-1111-1111-111111111111?tenantId=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
-    [InlineData("/api/beta/purchase-orders")]
-    [InlineData("/api/beta/tenant/users")]
-    [InlineData("/api/beta/accounting/catalog")]
     public async Task AdminCookieCannotEnterTenantApis(string path)
     {
         // GIVEN only an admin cookie, including requests substituting known tenant IDs

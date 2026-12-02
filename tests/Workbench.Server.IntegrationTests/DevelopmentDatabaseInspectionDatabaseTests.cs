@@ -66,26 +66,20 @@ public sealed class DevelopmentDatabaseInspectionDatabaseTests(SqlServerFixture 
         Assert.Equal(migrated.AppliedMigrations, completed.AppliedMigrations);
         await Assert.ThrowsAsync<BootstrapAlreadyCompletedException>(() =>
             commands.BootstrapAsync("Another tenant", "other@example.test", "Inspection-password-123!", default));
-    }
 
-    [Theory]
-    [InlineData("INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion]) VALUES ('99999999999999_Future', '10.0.0')")]
-    [InlineData("DELETE FROM [__EFMigrationsHistory] WHERE [MigrationId]=(SELECT MIN([MigrationId]) FROM [__EFMigrationsHistory])")]
-    public async Task RetainedNewerOrDivergentHistoryIsReportedIncompatible(string change)
-    {
-        // GIVEN a retained schema with history that the current image cannot advance safely.
-        await using var database = await sqlServer.CreateDatabaseAsync();
-        await DatabaseMigrator.MigrateAsync(database.AdminConnectionString, default);
+        // WHEN the persisted migration history diverges from the current image.
         await using var connection = new SqlConnection(database.AdminConnectionString);
         await connection.OpenAsync();
-        await using var command = new SqlCommand(change, connection);
+        await using var command = new SqlCommand("""
+            DELETE FROM [__EFMigrationsHistory]
+            WHERE [MigrationId] = (SELECT MIN([MigrationId]) FROM [__EFMigrationsHistory])
+            """, connection);
         await command.ExecuteNonQueryAsync();
 
-        // WHEN a lifecycle caller inspects it before migration.
-        var report = await DevelopmentDatabaseInspection.InspectAsync(database.AdminConnectionString, default);
-
-        // THEN it receives a refusal condition without a migration attempt.
-        Assert.False(report.MigrationHistoryCompatible);
-        Assert.False(report.SchemaCurrent);
+        // THEN inspection reports the divergence without trying to repair it.
+        var divergent = await DevelopmentDatabaseInspection.InspectAsync(database.AdminConnectionString, default);
+        Assert.False(divergent.MigrationHistoryCompatible);
+        Assert.False(divergent.SchemaCurrent);
+        Assert.Equal(completed.AppliedMigrations[1..], divergent.AppliedMigrations);
     }
 }

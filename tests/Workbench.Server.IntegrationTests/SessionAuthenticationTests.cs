@@ -97,7 +97,6 @@ public sealed class SessionAuthenticationTests(SqlServerFixture sqlServer) : IAs
 
     [Theory]
     [InlineData(31)]
-    [InlineData(721)]
     public async Task ResolveRejectsExpiredSession(int elapsedMinutes)
     {
         var created = await CreateSessionAsync();

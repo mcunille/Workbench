@@ -138,6 +138,11 @@ public sealed class SupplierBillPostingTests(SqlServerFixture sqlServer)
         await using var context = await OpenAsync(sqlServer);
         var draft = context.CompleteDraft(kind: scenario == "ProForma" ? "ProForma" : "Invoice");
         var reviewed = scenario == "Unreviewed" ? await context.SaveAsync(Guid.NewGuid(), draft) : await ReviewedAsync(context, draft);
+        if (scenario == "ProForma")
+        {
+            Assert.Equal("Reviewed", reviewed["state"]?.GetValue<string>());
+            Assert.Equal(0, await context.Journal.CountAsync("JournalEntries"));
+        }
         var input = context.PostCommand(reviewed);
         if (scenario == "StaleVersion") input["billVersion"] = "0x0000000000000000";
         if (scenario == "CallerAmount") input["total"] = "1.00";

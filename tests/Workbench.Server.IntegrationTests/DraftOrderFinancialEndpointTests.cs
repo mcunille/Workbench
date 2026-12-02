@@ -67,6 +67,12 @@ public sealed class DraftOrderFinancialEndpointTests(SqlServerFixture sqlServer)
         Assert.Equal("185.0000", detail.Calculation.PurchaseEstimate);
         Assert.Equal("15.0000", detail.Draft.Charges[0].Amount);
         Assert.Equal("10.0000", detail.Draft.Entries[0].Discount!.Value);
+        var relabel = new UpdateDraftOrderRequest(Guid.NewGuid(), detail.Version, detail.Draft with { Currency = "EUR" });
+        using var relabelResponse = await SendAsync(client, HttpMethod.Put, url, relabel);
+        Assert.Equal(HttpStatusCode.BadRequest, relabelResponse.StatusCode);
+        var relabelProblem = await relabelResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("draft_validation_failed", relabelProblem.GetProperty("code").GetString());
+        Assert.True(relabelProblem.GetProperty("errors").TryGetProperty("draft.currency", out _));
         // AND an unchanged explanation cannot authorize another correction, but new notes can.
         var update = new UpdateDraftOrderRequest(Guid.NewGuid(), detail.Version, detail.Draft with { Charges = [detail.Draft.Charges[0] with { Amount = "16" }] });
         var rejected = await SendAsync(client, HttpMethod.Put, url, update);

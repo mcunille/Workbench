@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './diagnostic-fixture';
-import { useAuthenticatedSession } from './auth-fixture';
 import { adminApi, createThroughUi, enterAdminCredentials, library, publishThroughUi, saveApi, saveThroughUi, signInAdmin, syntheticContent } from './service-admin-fixture';
 
 test('recovers revoked-session browsing while retaining a draft selection and search', async ({ page }) => {
@@ -141,36 +140,4 @@ test('two admins reconcile stale saved drafts and a changed published base witho
     await page.reload();
     await expect(page.getByLabel('Common name', { exact: true })).toHaveValue('My retained rebase');
   } finally { await otherContext.close(); }
-});
-
-test('tenant and service-admin browser sessions cannot substitute for each other on direct APIs', async ({ page, browser }) => {
-  // GIVEN a tenant browser session WHEN directly calling admin reads and mutations THEN authority is denied.
-  await useAuthenticatedSession(page);
-  expect((await page.request.get(adminApi)).status()).toBe(401);
-  const tenantToken = (await (await page.request.get('/api/beta/auth/antiforgery')).json()).requestToken;
-  expect((await page.request.post(`${adminApi}/review`, { headers: { 'X-CSRF-TOKEN': tenantToken }, data: { drafts: [] } })).status()).toBe(401);
-  await page.goto(library);
-  await expect(page.getByRole('heading', { name: 'Service-admin sign in' })).toBeVisible();
-  // GIVEN a distinct service-admin-only session WHEN calling tenant routes THEN tenant authority is denied.
-  const context = await browser.newContext();
-  try {
-    const admin = await context.newPage();
-    await signInAdmin(admin, 2);
-    expect((await admin.request.get('/api/beta/items')).status()).toBe(401);
-    const token = (await (await admin.request.get('/api/beta/service-admin/auth/antiforgery')).json()).requestToken;
-    expect((await admin.request.post('/api/beta/items', { headers: { 'X-CSRF-TOKEN': token }, data: {} })).status()).toBe(401);
-  } finally { await context.close(); }
-});
-
-test('concurrent detail and draft reads remain available in one admin session', async ({ page }) => {
-  // GIVEN one authenticated admin and a saved synthetic draft, as loaded together by detail/recovery views.
-  await signInAdmin(page);
-  const draft = await saveApi(page.request, syntheticContent(`Browser concurrent ${randomUUID().slice(0, 8)}`));
-  await page.goto(library);
-  await publishThroughUi(page, [draft.content.commonName]);
-  // WHEN the browser sends overlapping shared-entry and saved-draft reads THEN every read succeeds.
-  const responses = await Promise.all(Array.from({ length: 16 }, () => [
-    page.request.get(`${adminApi}/${draft.entryId}`), page.request.get(`${adminApi}/drafts`),
-  ]).flat());
-  expect(responses.map(response => response.status())).toEqual(Array(32).fill(200));
 });

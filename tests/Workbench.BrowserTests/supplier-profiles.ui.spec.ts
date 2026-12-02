@@ -1,5 +1,6 @@
 import { expect, test } from './diagnostic-fixture';
 import { useInterceptedSession } from './intercepted-auth-fixture';
+import type { CreateSupplierRequest, Supplier } from '../../src/Workbench.Client/src/api/suppliers';
 
 for (const width of [320, 1440]) test(`supplier handles retain validation focus and responsive geometry at ${width}px`, async ({ page }) => {
   // GIVEN deterministic validation and collection responses owned before any navigation.
@@ -46,4 +47,47 @@ for (const width of [320, 1440]) test(`supplier handles retain validation focus 
   }
   await expect(profiles.getByRole('link')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (width < 700) return;
+
+  const supplier: Supplier = {
+    id: '00000000-0000-4000-8000-000000000001',
+    supplier: {
+      name: 'Reference supplier 1440',
+      contactName: null,
+      email: null,
+      phone: null,
+      website: 'https://example.test',
+      postalAddress: null,
+      socialProfiles: [
+        { label: 'Discord', handle: 'gemdealer' },
+        { label: 'Gem forum', handle: 'https://example.test/member' },
+      ],
+    },
+    isArchived: false,
+    createdAtUtc: '2026-09-01T12:00:00Z',
+    updatedAtUtc: '2026-09-01T12:00:00Z',
+    version: 'AAAAAAAAB9E=',
+  };
+  await page.route(`**/api/beta/suppliers/${supplier.id}`, route => route.fulfill({ json: supplier }));
+  await page.route('**/api/beta/suppliers', route => {
+    expect(route.request().method()).toBe('POST');
+    const request: CreateSupplierRequest = route.request().postDataJSON();
+    expect(request.supplier.socialProfiles).toEqual(supplier.supplier.socialProfiles);
+    expect(request.supplier.website).toBe(supplier.supplier.website);
+    return route.fulfill({ status: 201, json: {
+      requestId: request.requestId, supplierId: supplier.id, savedVersion: supplier.version,
+      completedAtUtc: supplier.updatedAtUtc, replayed: false,
+    } });
+  });
+  await page.getByLabel('Platform', { exact: true }).nth(0).fill('Discord');
+  await page.getByLabel('URL / Handle', { exact: true }).nth(0).fill('gemdealer');
+  await page.getByRole('button', { name: 'Remove social 2', exact: true }).click();
+  await page.getByRole('button', { name: 'Save supplier', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/suppliers/${supplier.id}$`));
+  await page.reload();
+  const handles = page.getByLabel('URL / Handle', { exact: true });
+  await expect(handles).toHaveCount(2);
+  await expect(handles.nth(0)).toHaveValue('gemdealer');
+  await expect(handles.nth(1)).toHaveValue('https://example.test/member');
+  await expect(page.getByLabel('Website', { exact: true })).toHaveValue('https://example.test');
 });

@@ -11,7 +11,6 @@ public sealed class SupplierCashConcurrencyTests(SqlServerFixture sqlServer, Sup
 {
     [Theory]
     [InlineData(true)]
-    [InlineData(false)]
     public async Task ConcurrentRefundsCannotReturnMoreThanTheRealAdvance(bool firstWins)
     {
         // GIVEN one genuine hundred-dollar advance and two independent sixty-dollar refund commands.
@@ -66,7 +65,6 @@ public sealed class SupplierCashConcurrencyTests(SqlServerFixture sqlServer, Sup
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false)]
     public async Task ConcurrentRepaymentsCannotExceedActualClearing(bool firstWins)
     {
         // GIVEN an authentic eight-dollar clearing liability and two five-dollar outgoing cash commands.

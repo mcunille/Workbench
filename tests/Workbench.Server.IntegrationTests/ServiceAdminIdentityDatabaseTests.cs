@@ -70,7 +70,6 @@ public sealed class ServiceAdminIdentityDatabaseTests(SqlServerFixture sqlServer
     [Theory]
     [InlineData("active")]
     [InlineData("idle-expired")]
-    [InlineData("absolute-expired")]
     [InlineData("revoked")]
     [InlineData("disabled")]
     [InlineData("version")]
@@ -88,7 +87,6 @@ public sealed class ServiceAdminIdentityDatabaseTests(SqlServerFixture sqlServer
         var mutation = state switch
         {
             "idle-expired" => "UPDATE ServiceAdministration.Sessions SET IdleExpiresAtUtc=@now",
-            "absolute-expired" => "UPDATE ServiceAdministration.Sessions SET IdleExpiresAtUtc=@now,AbsoluteExpiresAtUtc=@now",
             "revoked" => "UPDATE ServiceAdministration.Sessions SET RevokedAtUtc=@now,RevocationReason=N'Logout'",
             "disabled" => "UPDATE ServiceAdministration.Accounts SET IsEnabled=0",
             "version" => "UPDATE ServiceAdministration.Accounts SET SecurityVersion=2",

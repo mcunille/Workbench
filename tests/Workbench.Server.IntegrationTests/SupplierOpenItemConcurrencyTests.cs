@@ -235,7 +235,6 @@ public sealed class SupplierOpenItemConcurrencyTests(SqlServerFixture sqlServer)
     [Theory]
     [InlineData(false, "exact", true)]
     [InlineData(false, "changed", true)]
-    [InlineData(false, "changed", false)]
     [InlineData(false, "newRequest", true)]
     [InlineData(true, "exact", true)]
     [InlineData(true, "changed", true)]

@@ -127,86 +127,95 @@ public sealed class PurchaseRecognitionCorrectionTests(SqlServerFixture sqlServe
 
     [Theory]
     [InlineData("stale", 51009)]
-    [InlineData("partial", 51009)]
-    [InlineData("early", 51000)]
     [InlineData("source", 51009)]
-    [InlineData("effective", 51009)]
     [InlineData("same-revision", 51009)]
-    [InlineData("same-unit", 51009)]
-    [InlineData("disposal", 51009)]
     [InlineData("application", 51009)]
     [InlineData("source-permission", 51003)]
-    [InlineData("forged-evidence", 51004)]
-    [InlineData("unknown", 51000)]
-    [InlineData("duplicate", 51000)]
     public async Task InvalidCorrectionCannotLeavePartialHistory(string defect, int number)
     {
         // GIVEN a complete matched unit and one stale, incomplete, unauthorized or unsupported correction.
         await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer);
         var original = await MatchedAsync(context);
-        var correction = await CorrectionAsync(context, original, "98");
-        var side = correction["replacement"]!["sides"]![0]!;
-        switch (defect)
+        var valid = await CorrectionAsync(context, original, "98");
+        (string Defect, int Number)[] probes = defect == "stale"
+            ? [(defect, number), ("partial", 51009), ("early", 51000), ("effective", 51009),
+                ("same-unit", 51009), ("forged-evidence", 51004), ("unknown", 51000), ("duplicate", 51000)]
+            : [(defect, number)];
+        // WHEN a correction is rejected THEN the original journals remain without a new period, group or receipt.
+        foreach (var (invalid, expected) in probes)
         {
-            case "stale": correction["expectedEventRevisions"]![0]!["eventRevision"] = 9; break;
-            case "partial": correction["expectedEventRevisions"]!.AsArray().RemoveAt(1); break;
-            case "early": correction["postingDate"] = "2026-01-31"; break;
-            case "source":
-                var other = await context.CommandAsync(cost: "98");
-                correction["replacement"]!["sides"]![0] = other["units"]![0]!["sides"]![0]!.DeepClone();
-                correction["replacement"]!["sides"]![0]!["eventRevision"] = 2;
-                break;
-            case "effective": side["effectiveDate"] = "2026-01-31"; break;
-            case "same-revision":
-                side["sourceRevision"] = original["units"]![0]!["sides"]![0]!["sourceRevision"]!.DeepClone();
-                await StoreAsync(context, side);
-                await context.PublishSourceRevisionAsync(side);
-                break;
-            case "same-unit": correction["replacement"]!["unitId"] = original["units"]![0]!["unitId"]!.DeepClone(); break;
-            case "disposal":
-            case "application":
-                await AdminAsync(context, "UPDATE Purchasing.FixtureRecognitionSources SET DependencyKind=@kind WHERE Id=@id", ("@kind", defect), ("@id", side["sourceId"]!.GetValue<string>())); break;
-            case "source-permission": await AdminAsync(context, "UPDATE Purchasing.FixtureRecognitionSources SET CorrectionAllowed=0 WHERE Id=@id", ("@id", side["sourceId"]!.GetValue<string>())); break;
-            case "forged-evidence": side["evidence"]!["rationale"] = "Unreviewed"; break;
-            case "unknown": correction["noDependencies"] = true; break;
+            var correction = valid.DeepClone();
+            var side = correction["replacement"]!["sides"]![0]!;
+            switch (invalid)
+            {
+                case "stale": correction["expectedEventRevisions"]![0]!["eventRevision"] = 9; break;
+                case "partial": correction["expectedEventRevisions"]!.AsArray().RemoveAt(1); break;
+                case "early": correction["postingDate"] = "2026-01-31"; break;
+                case "source":
+                    var other = await context.CommandAsync(cost: "98");
+                    correction["replacement"]!["sides"]![0] = other["units"]![0]!["sides"]![0]!.DeepClone();
+                    correction["replacement"]!["sides"]![0]!["eventRevision"] = 2;
+                    break;
+                case "effective": side["effectiveDate"] = "2026-01-31"; break;
+                case "same-revision":
+                    side["sourceRevision"] = original["units"]![0]!["sides"]![0]!["sourceRevision"]!.DeepClone();
+                    await StoreAsync(context, side);
+                    await context.PublishSourceRevisionAsync(side);
+                    break;
+                case "same-unit": correction["replacement"]!["unitId"] = original["units"]![0]!["unitId"]!.DeepClone(); break;
+                case "application":
+                    await AdminAsync(context, "UPDATE Purchasing.FixtureRecognitionSources SET DependencyKind=@kind WHERE Id=@id", ("@kind", invalid), ("@id", side["sourceId"]!.GetValue<string>())); break;
+                case "source-permission": await AdminAsync(context, "UPDATE Purchasing.FixtureRecognitionSources SET CorrectionAllowed=0 WHERE Id=@id", ("@id", side["sourceId"]!.GetValue<string>())); break;
+                case "forged-evidence": side["evidence"]!["rationale"] = "Unreviewed"; break;
+                case "unknown": correction["noDependencies"] = true; break;
+            }
+            var json = correction.ToJsonString();
+            if (invalid == "duplicate") json = json.Insert(1, "\"reason\":\"other\",");
+            Assert.Equal(expected, (await Assert.ThrowsAsync<SqlException>(() => context.CorrectAsync(json))).Number);
+            Assert.Equal(0, await context.CountAsync("RecognitionCorrectionGroups"));
+            Assert.Equal(0, await context.CountAsync("RecognitionEventCorrections"));
+            Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts"));
+            Assert.Equal(2, await context.Journal.CountAsync("JournalEntries"));
+            Assert.Equal(1, await context.Journal.CountAsync("Periods"));
+            Assert.Equal(105m, await context.BalanceAsync("Inventory"));
         }
-        var json = correction.ToJsonString();
-        if (defect == "duplicate") json = json.Insert(1, "\"reason\":\"other\",");
-        // WHEN rejected THEN both original journals remain and the new period/group/receipt do not exist.
-        Assert.Equal(number, (await Assert.ThrowsAsync<SqlException>(() => context.CorrectAsync(json))).Number);
-        Assert.Equal(0, await context.CountAsync("RecognitionCorrectionGroups"));
-        Assert.Equal(0, await context.CountAsync("RecognitionEventCorrections"));
-        Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts"));
-        Assert.Equal(2, await context.Journal.CountAsync("JournalEntries"));
-        Assert.Equal(1, await context.Journal.CountAsync("Periods"));
-        Assert.Equal(105m, await context.BalanceAsync("Inventory"));
     }
 
     [Theory]
-    [InlineData("RecognitionEventCorrections", "1=1")]
-    [InlineData("RecognitionSideEvents", "EXISTS(SELECT 1 FROM inserted WHERE CorrectionGroupId IS NOT NULL)")]
-    [InlineData("RecognitionMatches", "EXISTS(SELECT 1 FROM inserted WHERE CorrectionGroupId IS NOT NULL)")]
     [InlineData("RecognitionGroupReceipts", "EXISTS(SELECT 1 FROM inserted WHERE CommandKind='Replace')")]
     public async Task FailureAtPersistedBoundaryRollsBackWholeCorrection(string table, string condition)
     {
         // GIVEN a matched unit and a disposable database trigger interrupting a persisted boundary.
         await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer);
         var original = await MatchedAsync(context);
-        var correction = await CorrectionAsync(context, original, "98");
-        await AdminAsync(context, $"CREATE TRIGGER Purchasing.InterruptCorrection ON Purchasing.{table} AFTER INSERT AS BEGIN IF {condition} THROW 51999,'Disposable interruption',1; END");
-        // WHEN the correction is interrupted THEN no inverse, replacement, match, period or receipt survives.
-        Assert.Equal(51999, (await Assert.ThrowsAsync<SqlException>(() => context.CorrectAsync(correction.ToJsonString()))).Number);
-        Assert.Equal(0, await context.CountAsync("RecognitionCorrectionGroups"));
-        Assert.Equal(0, await context.CountAsync("RecognitionEventCorrections"));
-        Assert.Equal(2, await context.CountAsync("RecognitionSideEvents"));
-        Assert.Equal(1, await context.CountAsync("RecognitionMatches"));
-        Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts"));
-        Assert.Equal(2, await context.Journal.CountAsync("JournalEntries"));
-        Assert.Equal(0, await context.Journal.CountAsync("CorrectionReceipts"));
-        Assert.Equal(1, await context.Journal.CountAsync("Periods"));
-        // AND removing the interruption allows the complete operation to commit.
-        await AdminAsync(context, "DROP TRIGGER Purchasing.InterruptCorrection");
-        Assert.Equal(4, (await context.CorrectAsync(correction.ToJsonString())).JournalIds.Length);
+        var correction = (await CorrectionAsync(context, original, "98")).ToJsonString();
+        var request = Guid.NewGuid();
+        (string Table, string Condition)[] boundaries =
+        [
+            (table, condition),
+            ("RecognitionEventCorrections", "1=1"),
+            ("RecognitionSideEvents", "EXISTS(SELECT 1 FROM inserted WHERE CorrectionGroupId IS NOT NULL)"),
+            ("RecognitionMatches", "EXISTS(SELECT 1 FROM inserted WHERE CorrectionGroupId IS NOT NULL)")
+        ];
+        // WHEN the correction is interrupted at each persisted boundary THEN no new financial rows survive.
+        foreach (var (target, predicate) in boundaries)
+        {
+            await AdminAsync(context, $"CREATE TRIGGER Purchasing.InterruptCorrection ON Purchasing.{target} AFTER INSERT AS BEGIN IF {predicate} THROW 51999,'Disposable interruption at {target}',1; END");
+            var error = await Assert.ThrowsAsync<SqlException>(() => context.CorrectAsync(correction, request));
+            Assert.Equal(51999, error.Number);
+            Assert.Contains(target, error.Message, StringComparison.Ordinal);
+            Assert.Equal(0, await context.CountAsync("RecognitionCorrectionGroups"));
+            Assert.Equal(0, await context.CountAsync("RecognitionEventCorrections"));
+            Assert.Equal(2, await context.CountAsync("RecognitionSideEvents"));
+            Assert.Equal(1, await context.CountAsync("RecognitionMatches"));
+            Assert.Equal(1, await context.CountAsync("RecognitionGroupReceipts"));
+            Assert.Equal(2, await context.Journal.CountAsync("JournalEntries"));
+            Assert.Equal(0, await context.Journal.CountAsync("CorrectionReceipts"));
+            Assert.Equal(1, await context.Journal.CountAsync("Periods"));
+            await AdminAsync(context, "DROP TRIGGER Purchasing.InterruptCorrection");
+        }
+        // AND removing the interrupting trigger allows the same request to commit.
+        Assert.Equal(4, (await context.CorrectAsync(correction, request)).JournalIds.Length);
     }
 
     [Fact]

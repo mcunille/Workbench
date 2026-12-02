@@ -35,6 +35,8 @@ public sealed class ItemExportEndpointTests(SqlServerFixture sqlServer)
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, empty.StatusCode);
         Assert.Null(empty.Content.Headers.ContentDisposition);
+        if (package)
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/beta/items/export-package/{Guid.NewGuid()}")).StatusCode);
     }
 
     [Theory]

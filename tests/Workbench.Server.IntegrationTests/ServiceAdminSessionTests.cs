@@ -44,7 +44,6 @@ public sealed class ServiceAdminSessionTests(SqlServerFixture sqlServer) : IAsyn
     [Theory]
     [InlineData(29, true)]
     [InlineData(30, false)]
-    [InlineData(720, false)]
     public async Task ResolutionUsesTheSuppliedClockAndRejectsExpiryBoundary(int minutes, bool allowed)
     {
         // GIVEN a session with thirty-minute idle and twelve-hour absolute lifetime

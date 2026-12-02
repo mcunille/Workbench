@@ -38,10 +38,17 @@ public sealed class SupplierRefundTests(SqlServerFixture sqlServer)
         var deposit = await context.Payments.CommandAsync("100", "2026-09-10");
         await context.Payments.RecordAsync(deposit);
         var advance = Guid.Parse(deposit["paymentId"]!.GetValue<string>());
+        Assert.Equal(100m, await context.BalanceAsync(advance));
         var bill = await context.ExpenseBillAsync("306.60");
         await context.Payments.Allocation.ApplyAsync(await context.Payments.Allocation.CommandAsync(advance, bill));
+        Assert.Equal(206.60m, await context.BalanceAsync(bill));
         var final = await context.Payments.CommandAsync("206.60", "2026-09-16");
         await context.Payments.AllocateAsync(final, bill, "206.60"); await context.Payments.RecordAsync(final);
+        Assert.Equal(0m, await context.BalanceAsync(bill));
+        Assert.Equal(0m, await context.BalanceAsync(advance));
+        Assert.Equal(0m, await context.Bills.ScalarAsync<decimal>("SELECT SUM(m.Amount) FROM Purchasing.SupplierItemMovements m JOIN Purchasing.SupplierOpenItems i ON i.Id=m.ItemId WHERE i.Kind='Advance'"));
+        Assert.Equal(-306.60m, await context.BankBalanceAsync());
+        Assert.Equal(2, await context.Bills.ScalarAsync<int>($"SELECT COUNT(*) FROM Accounting.JournalLines WHERE AccountId='{context.Payments.Bank}' AND Credit>0"));
         var payments = await context.Bills.ScalarAsync<string>("SELECT * FROM Purchasing.SupplierPayments ORDER BY Id FOR JSON PATH");
         var credit = await context.CreditAsync(bill, "18", "2026-09-17");
         var creditId = Guid.Parse(credit["sourceId"]!.GetValue<string>());

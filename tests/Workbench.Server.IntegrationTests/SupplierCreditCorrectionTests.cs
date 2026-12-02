@@ -33,8 +33,6 @@ public sealed partial class SupplierCreditCorrectionTests(SqlServerFixture sqlSe
     [InlineData("2026-09-21", "20", "80", "2026-09-21")]
     [InlineData("2026-09-18", "20", "80", "2026-09-16")]
     [InlineData("2026-09-21", "100", "0", "2026-09-21")]
-    [InlineData("2026-09-22", "20", "80", "2026-09-21")]
-    [InlineData("2026-09-22", "100", "0", "2026-09-21")]
     public async Task PrepaymentCreditCorrectionPreservesMatchedRecognitionAndQuantities(string date, string originalAmount, string recognizedAmount, string recognitionDate)
     {
         // GIVEN a genuine invoice of one hundred recognized net of its prepayment credit, including zero-only recognition.

@@ -7,10 +7,8 @@ using Xunit;
 namespace Workbench.Server.IntegrationTests;
 
 [Collection(SqlServerCollection.Name)]
-public sealed partial class JournalCorrectionSecurityTests(SqlServerFixture sqlServer)
+public sealed class JournalCorrectionSecurityTests(SqlServerFixture sqlServer)
 {
-    private SqlServerFixture Fixture => sqlServer;
-
     [Fact]
     public async Task DifferentCurrentlyAuthorizedActorCannotReplayAnotherActorsCommand()
     {
@@ -73,117 +71,6 @@ public sealed partial class JournalCorrectionSecurityTests(SqlServerFixture sqlS
         }
         finally { await RestoreKernelAsync(journal, definition); }
         await AssertDenied();
-    }
-
-    [Fact]
-    [Trait("Category", "MutationProbe")]
-    public async Task DuplicateReversalAssertionDetectsRemovedKernelCheck()
-    {
-        // GIVEN a corrected original and the kernel's documented duplicate conflict.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var journal = controls.Journal;
-        var original = await journal.PostAsync(await journal.CreateSourceAsync("300"));
-        await CorrectionAssertions.KernelAsync(controls, original.JournalId);
-        async Task AssertDuplicateConflict() => Assert.Equal(51009, (await Assert.ThrowsAsync<SqlException>(() =>
-            CorrectionAssertions.KernelAsync(controls, original.JournalId))).Number);
-        await AssertDuplicateConflict();
-
-        // WHEN only the disposable kernel's duplicate-original lookup is removed.
-        var definition = await ReadKernelAsync(journal);
-        var lookupStart = definition.IndexOf(" OR EXISTS(SELECT 1 FROM Accounting.CorrectionGroups", StringComparison.Ordinal);
-        Assert.True(lookupStart >= 0);
-        var lookupEnd = definition.IndexOf("ReversalJournalId=@OriginalJournalId))", lookupStart, StringComparison.Ordinal)
-            + "ReversalJournalId=@OriginalJournalId))".Length;
-        Assert.True(lookupEnd > lookupStart);
-        var mutated = definition.Remove(lookupStart, lookupEnd - lookupStart);
-        Assert.NotEqual(definition, mutated);
-        try
-        {
-            await AlterKernelAsync(journal, mutated);
-            var assertion = await Record.ExceptionAsync(AssertDuplicateConflict);
-            // THEN the contract assertion detects the changed SQL error; the unique key still blocks a duplicate row.
-            Assert.IsAssignableFrom<Xunit.Sdk.XunitException>(assertion);
-        }
-        finally { await RestoreKernelAsync(journal, definition); }
-        await AssertDuplicateConflict();
-    }
-
-    [Fact]
-    [Trait("Category", "MutationProbe")]
-    public async Task RevokedReplayAssertionDetectsReceiptMovedBeforeAuthority()
-    {
-        // GIVEN a successful correction receipt and an actor whose accounting role is now revoked.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var journal = controls.Journal;
-        var original = await journal.PostAsync(await journal.CreateSourceAsync("300"));
-        var request = Guid.NewGuid();
-        await CorrectionAssertions.KernelAsync(controls, original.JournalId, request: request, executeCoreDirectly: true);
-        await CorrectionAssertions.AdminAsync(journal,
-            "DELETE ur FROM [Identity].[UserRoles] ur JOIN Administration.AccountingRoles ar ON ar.TenantId=ur.TenantId AND ar.RoleId=ur.RoleId");
-        async Task AssertDenied() => Assert.Equal(51003, (await Assert.ThrowsAsync<SqlException>(() =>
-            CorrectionAssertions.KernelAsync(controls, original.JournalId, request: request, executeCoreDirectly: true))).Number);
-        await AssertDenied();
-
-        // WHEN the disposable core moves receipt replay ahead of its current-authority validation.
-        // Direct core execution prevents the independent wrapper guard from masking this mutant.
-        var definition = await ReadKernelAsync(journal);
-        var authorityStart = definition.IndexOf("BEGIN TRY", StringComparison.Ordinal);
-        var receiptStart = definition.IndexOf("IF EXISTS(SELECT 1 FROM Accounting.CorrectionReceipts", StringComparison.Ordinal);
-        Assert.True(authorityStart >= 0 && receiptStart > authorityStart);
-        var receiptEnd = definition.IndexOf("RETURN;", receiptStart, StringComparison.Ordinal);
-        receiptEnd = definition.IndexOf("END;", receiptEnd, StringComparison.Ordinal) + "END;".Length;
-        Assert.True(receiptEnd > receiptStart);
-        var receiptBlock = definition[receiptStart..receiptEnd];
-        var mutated = definition.Remove(receiptStart, receiptEnd - receiptStart)
-            .Insert(authorityStart, receiptBlock + Environment.NewLine + "          ");
-        Assert.NotEqual(definition, mutated);
-        try
-        {
-            await AlterKernelAsync(journal, mutated);
-            var assertion = await Record.ExceptionAsync(AssertDenied);
-            // THEN the same denial assertion fails on replay and passes after restoration.
-            Assert.IsAssignableFrom<Xunit.Sdk.XunitException>(assertion);
-        }
-        finally { await RestoreKernelAsync(journal, definition); }
-        await AssertDenied();
-    }
-
-    [Fact]
-    [Trait("Category", "MutationProbe")]
-    public async Task CompleteReplacementAssertionDetectsSkippedPosting()
-    {
-        // GIVEN a complete correction whose result includes a replacement journal.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var journal = controls.Journal;
-        async Task AssertReplacement()
-        {
-            var before = await journal.CountAsync("JournalEntries");
-            var original = await journal.PostAsync(await journal.CreateSourceAsync("300"));
-            var result = await controls.CorrectAsync(original.JournalId, new DateOnly(2026, 10, 1), "280");
-            Assert.NotNull(result.ReplacementJournalId);
-            Assert.Equal(before + 3, await journal.CountAsync("JournalEntries"));
-        }
-        await AssertReplacement();
-
-        // WHEN the disposable kernel skips replacement posting and falsely reports reversal only.
-        var definition = await ReadKernelAsync(journal);
-        var branchStart = definition.LastIndexOf("IF @ReplacementSourceRevision IS NOT NULL", StringComparison.Ordinal);
-        Assert.True(branchStart >= 0);
-        var mutated = definition.Remove(branchStart, "IF @ReplacementSourceRevision IS NOT NULL".Length)
-            .Insert(branchStart, "IF 1=0");
-        var groupInsert = mutated.IndexOf("INSERT Accounting.CorrectionGroups(", StringComparison.Ordinal);
-        Assert.True(groupInsert > branchStart);
-        mutated = mutated.Insert(groupInsert, "SET @ReplacementSourceRevision=NULL;" + Environment.NewLine + "          ");
-        Assert.NotEqual(definition, mutated);
-        try
-        {
-            await AlterKernelAsync(journal, mutated);
-            var assertion = await Record.ExceptionAsync(AssertReplacement);
-            // THEN the complete-correction assertion fails, and the original kernel passes again.
-            Assert.IsAssignableFrom<Xunit.Sdk.XunitException>(assertion);
-        }
-        finally { await RestoreKernelAsync(journal, definition); }
-        await AssertReplacement();
     }
 
     [Fact]

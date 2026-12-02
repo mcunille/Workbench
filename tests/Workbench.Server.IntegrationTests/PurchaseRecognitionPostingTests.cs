@@ -10,43 +10,44 @@ public sealed class PurchaseRecognitionPostingTests(SqlServerFixture sqlServer)
 {
     [Theory]
     [InlineData("unknown")]
-    [InlineData("duplicate")]
-    [InlineData("duplicate-side")]
-    [InlineData("wrong-type")]
-    [InlineData("precision")]
-    [InlineData("source-total")]
-    [InlineData("quantity")]
-    [InlineData("currency")]
     [InlineData("start-date")]
-    [InlineData("enum-padding")]
     public async Task InvalidTypedInputLeavesNoFinancialState(string defect)
     {
         // GIVEN a durable source and an invalid financial envelope.
         await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer);
-        var node = await context.CommandAsync(cost: defect == "start-date" ? "0" : "100");
-        var validJson = node.ToJsonString();
-        var unit = node["units"]![0]!; var side = unit["sides"]![0]!;
-        switch (defect)
+        var valid = await context.CommandAsync(cost: defect == "start-date" ? "0" : "100");
+        string[] defects = defect == "start-date"
+            ? [defect]
+            : [defect, "duplicate", "duplicate-side", "wrong-type", "precision", "source-total", "quantity", "currency", "enum-padding"];
+        // WHEN each invalid envelope posts THEN it leaves no financial rows.
+        foreach (var invalid in defects)
         {
-            case "unknown": unit["accountId"] = Guid.NewGuid(); break;
-            case "duplicate-side": unit["sides"]!.AsArray().Add(side.DeepClone()); break;
-            case "wrong-type": unit["quantity"] = 1; break;
-            case "precision": side["components"]![0]!["amount"] = "100.001"; break;
-            case "source-total": side["components"]![0]!["amount"] = "101"; break;
-            case "quantity": side["sourceQuantity"] = "2"; break;
-            case "currency": node["currency"] = "EUR"; break;
-            case "start-date": node["postingDate"] = "2025-12-31"; break;
-            case "enum-padding": side["components"]![0]!["kind"] = "BaseCost "; break;
+            var node = valid.DeepClone();
+            var unit = node["units"]![0]!;
+            var side = unit["sides"]![0]!;
+            switch (invalid)
+            {
+                case "unknown": unit["accountId"] = Guid.NewGuid(); break;
+                case "duplicate-side": unit["sides"]!.AsArray().Add(side.DeepClone()); break;
+                case "wrong-type": unit["quantity"] = 1; break;
+                case "precision": side["components"]![0]!["amount"] = "100.001"; break;
+                case "source-total": side["components"]![0]!["amount"] = "101"; break;
+                case "quantity": side["sourceQuantity"] = "2"; break;
+                case "currency": node["currency"] = "EUR"; break;
+                case "start-date": node["postingDate"] = "2025-12-31"; break;
+                case "enum-padding": side["components"]![0]!["kind"] = "BaseCost "; break;
+            }
+            var json = node.ToJsonString();
+            if (invalid == "duplicate") json = json.Replace("\"componentKey\":\"base\"", "\"componentKey\":\"base\",\"componentKey\":\"base\"", StringComparison.Ordinal);
+            var error = await Assert.ThrowsAsync<SqlException>(() => context.PostAsync(json));
+            Assert.Equal(invalid == "currency" ? 51004 : 51000, error.Number);
+            Assert.Equal(0, await context.CountAsync("RecognitionUnits"));
+            Assert.Equal(0, await context.CountAsync("RecognitionGroupReceipts"));
+            Assert.Equal(0, await context.Journal.CountAsync("JournalEntries"));
+            Assert.Equal(0, await context.Journal.CountAsync("Periods"));
         }
-        var json = node.ToJsonString();
-        if (defect == "duplicate") json = json.Replace("\"componentKey\":\"base\"", "\"componentKey\":\"base\",\"componentKey\":\"base\"", StringComparison.Ordinal);
-        // WHEN posting THEN validation rejects without unit, event, receipt, journal or materialized period.
-        var error = await Assert.ThrowsAsync<SqlException>(() => context.PostAsync(json));
-        Assert.Equal(defect == "currency" ? 51004 : 51000, error.Number);
-        Assert.Equal(0, await context.CountAsync("RecognitionUnits")); Assert.Equal(0, await context.CountAsync("RecognitionGroupReceipts"));
-        Assert.Equal(0, await context.Journal.CountAsync("JournalEntries")); Assert.Equal(0, await context.Journal.CountAsync("Periods"));
-        // AND the unchanged source posts, proving rejection was caused by the selected defect.
-        Assert.Single((await context.PostAsync(validJson)).EventIds);
+        // AND the unchanged source still posts.
+        Assert.Single((await context.PostAsync(valid.ToJsonString())).EventIds);
     }
 
     [Fact]

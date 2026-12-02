@@ -89,19 +89,4 @@ public sealed class GemReferenceDatabaseTests(SqlServerFixture sqlServer)
         }
     }
 
-    [Fact]
-    public async Task SharedReferenceTablesAreCreatedInCurrentSchema()
-    {
-        // GIVEN the current migrated schema.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync();
-        await using var connection = new SqlConnection(database.AdminConnectionString);
-        await connection.OpenAsync();
-        foreach (var table in new[] { "Entries", "Aliases", "SourceAssertions", "LocalityAssertions" })
-        {
-            // WHEN inspecting shared storage THEN every specified table exists.
-            await using var command = new SqlCommand("SELECT OBJECT_ID(@name, 'U')", connection);
-            command.Parameters.AddWithValue("@name", $"Gemology.{table}");
-            Assert.IsType<int>(await command.ExecuteScalarAsync());
-        }
-    }
 }

@@ -138,6 +138,8 @@ public sealed class FinancialEvidenceConcurrencyTests(SqlServerFixture sqlServer
         var draft = context.CompleteDraft(); draft["revision"]!["documents"] = FinancialEvidencePostingTests.Documents(document);
         var reviewed = await SupplierBillPostingTests.ReviewedAsync(context, draft);
         var financialBefore = await FinancialEvidencePostingTests.FinancialHashesAsync(context);
+        var documentVersion = await context.ScalarAsync<byte[]>($"SELECT RowVersion FROM Purchasing.PurchaseOrderDocuments WHERE Id='{document.Document}'");
+        var documentDigest = await context.ScalarAsync<string>($"SELECT Sha256 FROM Purchasing.PurchaseOrderDocuments WHERE Id='{document.Document}'");
         await using var contender = await context.Journal.OpenSiblingAsync();
         Assert.NotEqual(context.Journal.Connection.ServerProcessId, contender.ServerProcessId);
         var request = Guid.NewGuid();
@@ -168,8 +170,15 @@ public sealed class FinancialEvidenceConcurrencyTests(SqlServerFixture sqlServer
         var error = Assert.IsType<SqlException>(await losing.WaitAsync(TimeSpan.FromSeconds(15)));
         Assert.Equal(postingWins ? 51011 : 51009, error.Number);
         Assert.Equal(postingWins ? 1 : 0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Accounting.FinancialEvidenceLinks"));
+        Assert.Equal(postingWins ? 1 : 0, await context.ScalarAsync<int>(
+            $"SELECT COUNT(*) FROM Accounting.FinancialEvidenceLinks WHERE DocumentId='{document.Document}' AND RevisionId='{document.Revision}' AND Sha256='{documentDigest}'"));
         Assert.Equal(postingWins ? 1 : 0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierBillPostings"));
-        if (postingWins) await FinancialEvidenceRemovalTests.AssertPreservedAsync(context, storage, document.Revision);
+        if (postingWins)
+        {
+            Assert.Equal(1, await context.Journal.CountAsync("JournalEntries"));
+            Assert.Equal(documentVersion, await context.ScalarAsync<byte[]>($"SELECT RowVersion FROM Purchasing.PurchaseOrderDocuments WHERE Id='{document.Document}'"));
+            await FinancialEvidenceRemovalTests.AssertPreservedAsync(context, storage, document.Revision);
+        }
         else
         {
             Assert.Equal(1, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.PurchaseOrderDocuments WHERE RemovedAtUtc IS NOT NULL"));

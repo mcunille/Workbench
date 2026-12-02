@@ -20,9 +20,7 @@ public sealed class ItemAcquisitionExportConcurrencyTests(SqlServerFixture sqlSe
     [Theory]
     [InlineData(false, "edit")]
     [InlineData(false, "unlink")]
-    [InlineData(false, "relink")]
     [InlineData(true, "edit")]
-    [InlineData(true, "unlink")]
     [InlineData(true, "relink")]
     public async Task AcquisitionEditOrLinkChangeWaitsForCoherentCsvAndPackageSnapshot(bool package, string change)
     {

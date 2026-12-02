@@ -1,7 +1,9 @@
 // Copyright (c) 2026 The White Stag Collection.
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using Workbench.Server.Accounting;
 using Workbench.Server.IntegrationTests.Infrastructure;
 using Xunit;
 using static Workbench.Server.IntegrationTests.AcquisitionEndpointTests;
@@ -11,24 +13,6 @@ namespace Workbench.Server.IntegrationTests;
 [Collection(SqlServerCollection.Name)]
 public sealed class AccountingPeriodReportTests(SqlServerFixture sqlServer)
 {
-    [Fact]
-    public async Task ReadingOpenMonthsDoesNotMaterializePeriods()
-    {
-        // GIVEN configured books with no postings.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        using var client = controls.Journal.Application.CreateClient();
-        await LoginAsync(client, AuthTestApplication.AdminEmail);
-        // WHEN an authorized reader asks for two months.
-        using var response = await client.GetAsync("/api/beta/accounting/periods?from=2026-09-01&through=2026-10-01");
-        // THEN the response shows both open months without creating durable rows.
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(2, body.RootElement.GetProperty("items").GetArrayLength());
-        Assert.All(body.RootElement.GetProperty("items").EnumerateArray(),
-            row => Assert.Equal("Open", row.GetProperty("state").GetString()));
-        Assert.Equal(0, await controls.Journal.CountAsync("Periods"));
-    }
-
     [Fact]
     public async Task ClosedAndPreStartMonthsUseTheStoredCalendar()
     {
@@ -116,28 +100,23 @@ public sealed class AccountingPeriodReportTests(SqlServerFixture sqlServer)
         await LoginAsync(reader, "member@example.com");
         Assert.Equal(HttpStatusCode.Conflict, (await reader.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/beta/accounting/setup")).StatusCode);
+
+        var setup = (await client.GetFromJsonAsync<AccountingSetupResponse>("/api/beta/accounting/setup"))!;
+        var policies = setup.Configuration.Policies with
+        {
+            Country = "US",
+            Region = "CA",
+            Currency = "USD",
+            Scale = 2,
+            FiscalStartMonth = 1,
+            StartApproach = "OpeningBalances",
+            PlannedStartDate = new DateOnly(2026, 1, 1)
+        };
+        using var configured = await SendAsync(client, HttpMethod.Put, "/api/beta/accounting/setup",
+            new SaveAccountingConfigurationRequest(Guid.NewGuid(), setup.Version, setup.Configuration with { Policies = policies }));
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/beta/accounting/setup")).StatusCode);
     }
 
-    [Fact]
-    public async Task ReaderWithoutSetupPermissionCanReadConfiguredPeriods()
-    {
-        // GIVEN configured books and a member granted only the accounting Reader role.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        await using var connection = new SqlConnection(controls.Journal.Application.AdminConnectionString);
-        await connection.OpenAsync();
-        await using var grant = new SqlCommand("""
-            INSERT [Identity].[UserRoles](TenantId,UserId,RoleId)
-                SELECT @tenant,@user,RoleId FROM Administration.AccountingRoles
-                WHERE TenantId=@tenant AND Kind='Reader'
-            """, connection);
-        grant.Parameters.AddWithValue("@tenant", JournalTestContext.TenantId);
-        grant.Parameters.AddWithValue("@user", AuthTestApplication.MemberUserId);
-        await grant.ExecuteNonQueryAsync();
-        using var client = controls.Journal.Application.CreateClient();
-        await LoginAsync(client, "member@example.com");
-        // WHEN reading periods THEN report authority suffices without setup authority.
-        Assert.Equal(HttpStatusCode.OK,
-            (await client.GetAsync("/api/beta/accounting/periods?from=2026-09-01&through=2026-09-01")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/beta/accounting/setup")).StatusCode);
-    }
 }

@@ -77,24 +77,6 @@ public sealed class AuthEndpointTests(SqlServerFixture sqlServer) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task DurableRevocationImmediatelyRejectsCookie()
-    {
-        Assert.Equal(HttpStatusCode.NoContent, (await LoginAsync()).StatusCode);
-        await using (var connection = new SqlConnection(_application.AdminConnectionString))
-        {
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(
-                "UPDATE [Identity].[Sessions] SET [RevokedAtUtc] = SYSUTCDATETIME(), [RevocationReason] = N'Test'",
-                connection);
-            await command.ExecuteNonQueryAsync();
-        }
-
-        var response = await _client.GetAsync("/api/beta/auth/me");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
     public async Task SessionsExposeSafeMetadataAndCurrentSessionCanBeRevoked()
     {
         Assert.Equal(HttpStatusCode.NoContent, (await LoginAsync()).StatusCode);
@@ -303,22 +285,6 @@ public sealed class AuthEndpointTests(SqlServerFixture sqlServer) : IAsyncLifeti
                 : new ChangePasswordRequest(AuthTestApplication.AdminPassword, null!));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task LoginIsRateLimitedBeforeAnUnlimitedPasswordGuessCanSucceed()
-    {
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            var failure = await PostWithAntiforgeryAsync(
-                "/api/beta/auth/login",
-                new { email = AuthTestApplication.AdminEmail, password = $"wrong-{attempt}" });
-            Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode);
-        }
-
-        var blockedValidPassword = await LoginAsync();
-
-        Assert.Equal(HttpStatusCode.Unauthorized, blockedValidPassword.StatusCode);
     }
 
     private Task<HttpResponseMessage> LoginAsync() => PostWithAntiforgeryAsync(

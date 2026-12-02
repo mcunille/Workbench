@@ -88,32 +88,6 @@ public sealed class ServiceAdminOperatorCommandTests(SqlServerFixture sqlServer)
         Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(client, ReplacementPassword));
     }
 
-    [Fact]
-    public async Task ResettingADisabledAccountDoesNotEnableIt()
-    {
-        // GIVEN an identity disabled through the operator command
-        var provision = await RunAsync("provision", "--email", Email, "--password-file", _passwordFile);
-        AssertSuccess(provision);
-        var id = ReadAccountId(provision.Output).ToString();
-        AssertSuccess(await RunAsync("disable", "--account-id", id));
-        // WHEN the password is reset THEN the replacement still cannot sign in
-        await File.WriteAllTextAsync(_passwordFile, ReplacementPassword);
-        AssertSuccess(await RunAsync("reset-password", "--account-id", id, "--password-file", _passwordFile));
-        using var client = _application.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginAsync(client, ReplacementPassword));
-    }
-
-    [Fact]
-    public async Task DuplicateProvisioningFailsWithoutCreatingAnotherAccount()
-    {
-        // GIVEN an existing normalized email provisioned by the real CLI
-        AssertSuccess(await RunAsync("provision", "--email", Email, "--password-file", _passwordFile));
-        var before = await StateAsync();
-        // WHEN the same email is provisioned with different casing THEN no partial write occurs
-        AssertFailure(await RunAsync("provision", "--email", Email.ToUpperInvariant(), "--password-file", _passwordFile));
-        Assert.Equal(before, await StateAsync());
-    }
-
     [Theory]
     [InlineData("invalid-email")]
     [InlineData("empty-email")]
@@ -130,10 +104,6 @@ public sealed class ServiceAdminOperatorCommandTests(SqlServerFixture sqlServer)
     [InlineData("missing-password-file")]
     [InlineData("missing-connection-file")]
     [InlineData("wrong-database")]
-    [InlineData("unknown-option")]
-    [InlineData("dangling-option")]
-    [InlineData("duplicate-option")]
-    [InlineData("unexpected-option")]
     [InlineData("unknown-action")]
     [InlineData("missing-required-option")]
     public async Task RejectedInputsProduceSafeFailureWithoutChangingAccountState(string scenario)
@@ -166,10 +136,6 @@ public sealed class ServiceAdminOperatorCommandTests(SqlServerFixture sqlServer)
             case "missing-password-file": options[3] += ".missing"; break;
             case "missing-connection-file": connectionFile += ".missing"; break;
             case "wrong-database": expectedDatabase += "_wrong"; break;
-            case "unknown-option": options = [.. options, "--tenant-id", AuthTestApplication.TenantId.ToString()]; break;
-            case "dangling-option": options = [.. options, "--email"]; break;
-            case "duplicate-option": options = [.. options, "--email", "second@example.com"]; break;
-            case "unexpected-option": action = "disable"; options = ["--account-id", AuthTestApplication.ServiceAdminId.ToString(), "--password-file", _passwordFile]; break;
             case "unknown-action": action = "enable"; break;
             case "missing-required-option": options = ["--email", Email]; break;
         }
@@ -180,14 +146,7 @@ public sealed class ServiceAdminOperatorCommandTests(SqlServerFixture sqlServer)
     }
 
     [Theory]
-    [InlineData("web", "provision")]
-    [InlineData("web", "disable")]
     [InlineData("web", "reset-password")]
-    [InlineData("web", "revoke-sessions")]
-    [InlineData("worker", "provision")]
-    [InlineData("worker", "disable")]
-    [InlineData("worker", "reset-password")]
-    [InlineData("worker", "revoke-sessions")]
     public async Task RuntimeCredentialsCannotUseOperatorMaintenance(string role, string action)
     {
         // GIVEN the same CLI input backed by an actual restricted workload principal

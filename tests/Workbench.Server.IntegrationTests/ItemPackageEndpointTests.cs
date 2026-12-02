@@ -57,28 +57,6 @@ public sealed class ItemPackageEndpointTests(SqlServerFixture sqlServer)
         Assert.Contains("apostrophe", await ReadAsync(zip, "README.txt"));
     }
 
-    [Fact]
-    public async Task PackageRequiresAuthenticationAntiforgeryAndExplicitScope()
-    {
-        // GIVEN an anonymous client, then an authenticated member with an empty collection.
-        await using var app = await AuthTestApplication.CreateAsync(sqlServer);
-        await using var factory = app.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<IBlobStore>();
-            services.AddSingleton<IBlobStore>(new FileSystemBlobStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
-        }));
-        using var client = factory.CreateClient();
-        // WHEN attempting the package with missing authority or invalid intent.
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/beta/items/export-package", new { scope = "all" })).StatusCode);
-        await LoginAsync(client);
-        // THEN ordinary authentication, antiforgery and validation contracts apply; empty is not a ZIP.
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/beta/items/export-package", new { scope = "all" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(client, "/api/beta/items/export-package", new { })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(client, "/api/beta/items/export-package", new { scope = "archived" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(client, "/api/beta/items/export-package", new { scope = "all" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/beta/items/export-package/{Guid.NewGuid()}")).StatusCode);
-    }
-
     [Theory]
     [InlineData("tenantId")]
     [InlineData("exportId")]

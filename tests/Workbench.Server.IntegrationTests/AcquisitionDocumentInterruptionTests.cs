@@ -64,31 +64,6 @@ public sealed class AcquisitionDocumentInterruptionTests(SqlServerFixture sqlSer
         });
     }
     [Fact]
-    public async Task IdenticalConcurrentRequestsSerializeAndReturnOneDurableResult()
-    {
-        using var store = new InterruptedStore();
-        var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.AfterPublish = async () => { published.SetResult(); await release.Task.WaitAsync(TimeSpan.FromSeconds(30)); };
-        await WithApplication(store, async (client, path, context, application) =>
-        {
-            // GIVEN one request paused after publication while another independently reaches the same tenant UUID.
-            var request = Guid.NewGuid(); var bytes = PhotoFixture.Png();
-            var first = AcquisitionDocumentEndpointTests.UploadAsync(client, path, context, request, bytes);
-            await published.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            try
-            {
-                // WHEN the second request competes THEN it receives retryable feedback without another reservation.
-                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await AcquisitionDocumentEndpointTests.UploadAsync(client, path, context, request, bytes)).StatusCode);
-            }
-            finally { release.TrySetResult(); }
-            Assert.Equal(HttpStatusCode.OK, (await first).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await AcquisitionDocumentEndpointTests.UploadAsync(client, path, context, request, bytes)).StatusCode);
-            Assert.Single((await client.GetFromJsonAsync<AcquisitionDocumentsResponse>(path))!.Documents);
-            Assert.Equal(1, await Count(application, "Inventory.AcquisitionDocumentOperations"));
-        });
-    }
-    [Fact]
     public async Task IndependentServiceSessionsSerializeIdenticalRequestWithSqlApplicationLock()
     {
         using var store = new InterruptedStore();
@@ -99,7 +74,7 @@ public sealed class AcquisitionDocumentInterruptionTests(SqlServerFixture sqlSer
             published.SetResult();
             await release.Task.WaitAsync(TimeSpan.FromSeconds(30));
         };
-        await WithApplication(store, async (_, _, context, application) =>
+        await WithApplication(store, async (client, path, context, application) =>
         {
             // GIVEN independently open restricted SQL sessions, bypassing HTTP/process admission entirely.
             var proof = application.Factory.Services.GetRequiredService<TenantContextProof>();
@@ -130,6 +105,8 @@ public sealed class AcquisitionDocumentInterruptionTests(SqlServerFixture sqlSer
                 var busy = await Assert.ThrowsAsync<DocumentInputException>(() => Submit(secondService));
                 Assert.Equal(503, busy.StatusCode);
                 Assert.Equal("This document operation is still running. Retry shortly.", busy.Message);
+                using var busyResponse = await AcquisitionDocumentEndpointTests.UploadAsync(client, path, context, requestId, bytes, "Concurrent receipt");
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, busyResponse.StatusCode);
                 // AND one reservation and pending revision exist, with no visible document.
                 Assert.Equal(1, await secondDatabase.AcquisitionDocumentOperations.CountAsync(row => row.RequestId == requestId && row.State == 0));
                 Assert.Equal(1, await secondDatabase.AttachmentRevisions.CountAsync(row => row.State == RevisionState.Pending));

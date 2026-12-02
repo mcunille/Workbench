@@ -13,34 +13,27 @@ namespace Workbench.Server.IntegrationTests;
 public sealed class WorkQueueTelemetryTests(SqlServerFixture sqlServer)
 {
     [Fact]
-    public async Task EmptyQueueReturnsZeroCounts()
-    {
-        // GIVEN an empty migrated database and a dedicated worker principal.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync();
-        var worker = await database.CreateRoleUserAsync("workbench_worker");
-        // WHEN the worker reads aggregate queue status.
-        var result = await WorkQueueTelemetry.ReadAsync(worker, CancellationToken.None);
-        // THEN no pending work or age is reported.
-        Assert.Equal(new WorkQueueStatus(0, 0), result);
-    }
-
-    [Fact]
     public async Task WorkerSeesOnlyOneAggregateRowAcrossTenantsAndPendingStates()
     {
-        // GIVEN ready and leased work across two tenants, plus older terminal work.
+        // GIVEN a worker with no tenant context, an empty queue has no pending work or age.
         await using var database = await sqlServer.CreateMigratedDatabaseAsync();
+        var worker = await database.CreateRoleUserAsync("workbench_worker");
+        Assert.Equal(new WorkQueueStatus(0, 0), await WorkQueueTelemetry.ReadAsync(worker, CancellationToken.None));
+
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         await database.SeedTenantAuditRowsAsync(first, second);
+        await SeedAsync(database.AdminConnectionString, first, WorkState.Ready, 3600);
+        Assert.Equal(new WorkQueueStatus(1, 0), await WorkQueueTelemetry.ReadAsync(worker, CancellationToken.None));
+
+        // WHEN due work and older terminal work are added across tenants.
         await SeedAsync(database.AdminConnectionString, first, WorkState.Ready, -600);
         await SeedAsync(database.AdminConnectionString, second, WorkState.Leased, -300);
         await SeedAsync(database.AdminConnectionString, first, WorkState.Completed, -3600);
         await SeedAsync(database.AdminConnectionString, second, WorkState.Dead, -7200);
-        var worker = await database.CreateRoleUserAsync("workbench_worker");
-        // WHEN a worker without any tenant context reads the status.
         var result = await WorkQueueTelemetry.ReadAsync(worker, CancellationToken.None);
-        // THEN only pending states contribute and the oldest due age is reported.
-        Assert.Equal(2, result.PendingCount);
+        // THEN only ready and leased work contribute and the oldest due item determines the age.
+        Assert.Equal(3, result.PendingCount);
         Assert.InRange(result.OldestPendingAgeSeconds, 600, 630);
         await using var connection = new SqlConnection(worker);
         await connection.OpenAsync();
@@ -52,28 +45,13 @@ public sealed class WorkQueueTelemetryTests(SqlServerFixture sqlServer)
             Assert.Equal("PendingCount", reader.GetName(0));
             Assert.Equal("OldestPendingAgeSeconds", reader.GetName(1));
             Assert.True(await reader.ReadAsync());
-            Assert.Equal(2, reader.GetInt64(0));
+            Assert.Equal(3, reader.GetInt64(0));
             Assert.False(await reader.ReadAsync());
             Assert.False(await reader.NextResultAsync());
         }
         // AND the elevated aggregate procedure does not grant cross-tenant row visibility.
         await using var rows = new SqlCommand("SELECT COUNT(*) FROM [Operations].[WorkItems]", connection);
         Assert.Equal(0, Convert.ToInt32(await rows.ExecuteScalarAsync()));
-    }
-
-    [Fact]
-    public async Task FutureScheduledWorkDoesNotReportNegativeOrPrematureAge()
-    {
-        // GIVEN ready work whose retention delay has not elapsed.
-        await using var database = await sqlServer.CreateMigratedDatabaseAsync();
-        var tenant = Guid.NewGuid();
-        await database.SeedTenantAuditRowsAsync(tenant, Guid.NewGuid());
-        await SeedAsync(database.AdminConnectionString, tenant, WorkState.Ready, 3600);
-        var worker = await database.CreateRoleUserAsync("workbench_worker");
-        // WHEN queue status is read before the work becomes due.
-        var result = await WorkQueueTelemetry.ReadAsync(worker, CancellationToken.None);
-        // THEN pending work is counted but it has no elapsed due age.
-        Assert.Equal(new WorkQueueStatus(1, 0), result);
     }
 
     [Fact]

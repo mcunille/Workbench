@@ -6,12 +6,12 @@ using Xunit;
 
 namespace Workbench.Server.IntegrationTests.Infrastructure;
 
-// Only prerequisite main-schema setup is shared. Each case runs the real BK-07
-// migration against its own restored database, with new credentials and sessions.
+// Each case restores prerequisite data into its own database with fresh
+// credentials and sessions. Migration tests apply BK-07 after restoring.
 public class FinancialEvidenceLegacyFixture : IAsyncLifetime
 {
     private readonly SqlServerFixture _server;
-    private readonly string _priorMigration;
+    private readonly string? _priorMigration;
     private SqlServerFixture.SqlDatabaseTemplate _database = null!;
     private SupplierContextState _state = null!;
 
@@ -19,7 +19,7 @@ public class FinancialEvidenceLegacyFixture : IAsyncLifetime
     {
     }
 
-    protected FinancialEvidenceLegacyFixture(SqlServerFixture server, string priorMigration)
+    protected FinancialEvidenceLegacyFixture(SqlServerFixture server, string? priorMigration)
     {
         _server = server;
         _priorMigration = priorMigration;
@@ -46,6 +46,24 @@ public class FinancialEvidenceLegacyFixture : IAsyncLifetime
     internal virtual Task PrepareAsync(SupplierPaymentTestContext context) => Task.CompletedTask;
 
     public virtual Task DisposeAsync() => Task.CompletedTask;
+}
+
+public sealed class FinancialEvidencePostedFixture(SqlServerFixture server) : FinancialEvidenceLegacyFixture(server, priorMigration: null)
+{
+    internal PurchaseOrderDocumentEndpointTests.TestStorage Source { get; } = new();
+    internal (Guid Document, Guid Revision) Document { get; private set; }
+
+    internal override async Task PrepareAsync(SupplierPaymentTestContext payment)
+    {
+        Document = await FinancialEvidencePostingTests.UploadAsync(payment.Bills, Source);
+        await FinancialEvidenceRemovalTests.PostAsync(payment.Bills, Document);
+    }
+
+    public override Task DisposeAsync()
+    {
+        Source.Dispose();
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class FinancialEvidenceRecoveryFixture(SqlServerFixture server) : FinancialEvidenceLegacyFixture(server)

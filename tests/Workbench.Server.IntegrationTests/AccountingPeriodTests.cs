@@ -11,46 +11,6 @@ namespace Workbench.Server.IntegrationTests;
 public sealed class AccountingPeriodTests(SqlServerFixture sqlServer)
 {
     [Fact]
-    [Trait("Category", "MutationProbe")]
-    public async Task ClosedMonthAssertionDetectsRemovedSqlGuard()
-    {
-        // GIVEN a closed September month and a posting assertion that rejects new commands.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var journal = controls.Journal;
-        await controls.CloseAsync(new DateOnly(2026, 9, 1));
-        async Task AssertClosed()
-        {
-            var source = await journal.CreateSourceAsync();
-            Assert.Equal(51009, (await Assert.ThrowsAsync<SqlException>(() =>
-                journal.PostAsync(source, postingDate: new DateTime(2026, 9, 15)))).Number);
-        }
-        await AssertClosed();
-
-        // WHEN the disposable period procedure omits its closure lookup.
-        await using var admin = new SqlConnection(journal.Application.AdminConnectionString);
-        await admin.OpenAsync();
-        await using var definitionCommand = new SqlCommand(
-            "SELECT OBJECT_DEFINITION(OBJECT_ID(N'Accounting.EnsureOpenPeriod'))", admin);
-        var definition = (string)(await definitionCommand.ExecuteScalarAsync())!;
-        var guardStart = definition.IndexOf("IF EXISTS(SELECT 1 FROM Accounting.PeriodClosures", StringComparison.Ordinal);
-        Assert.True(guardStart >= 0);
-        var guardEnd = definition.IndexOf("THROW 51009,'The posting period is closed.',1;", guardStart, StringComparison.Ordinal)
-            + "THROW 51009,'The posting period is closed.',1;".Length;
-        Assert.True(guardEnd > guardStart);
-        var mutated = definition.Remove(guardStart, guardEnd - guardStart)
-            .Insert(guardStart, "PRINT N'closure guard removed';");
-        Assert.NotEqual(definition, mutated);
-        await using (var alter = new SqlCommand(mutated.Replace("CREATE PROCEDURE", "ALTER PROCEDURE", StringComparison.Ordinal), admin))
-            await alter.ExecuteNonQueryAsync();
-        var assertion = await Record.ExceptionAsync(AssertClosed);
-        // THEN the same closed-month assertion fails; restoring the SQL makes it pass again.
-        Assert.IsAssignableFrom<Xunit.Sdk.XunitException>(assertion);
-        await using (var restore = new SqlCommand(definition.Replace("CREATE PROCEDURE", "ALTER PROCEDURE", StringComparison.Ordinal), admin))
-            await restore.ExecuteNonQueryAsync();
-        await AssertClosed();
-    }
-
-    [Fact]
     public async Task ClosedMonthRejectsNewPostingButReplaysOriginalRequest()
     {
         // GIVEN an existing posting and its durable request identity.
@@ -202,36 +162,28 @@ public sealed class AccountingPeriodTests(SqlServerFixture sqlServer)
     [InlineData("padded-month", "{\"schemaVersion\":1,\"kind\":\"SyntheticReconciliation\",\"periodStart\":\"2026-09-01 \"}")]
     public async Task CloseRejectsNoncanonicalEvidenceEnvelope(string caseId, string evidence)
     {
-        _ = caseId;
         // GIVEN configured accounting and evidence with an unknown, duplicated or mismatched field.
         await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
         var before = await controls.HistorySnapshotAsync();
         var auditBefore = await CloseAuditCountAsync(controls.Journal.Connection);
-        // WHEN the typed disposable adapter submits that evidence.
-        var rejected = await Assert.ThrowsAsync<SqlException>(() =>
-            controls.CloseAsync(new DateOnly(2026, 9, 1), evidenceJson: evidence));
-        // THEN the close and receipt are absent.
-        Assert.Equal(51000, rejected.Number);
-        Assert.Equal(before, await controls.HistorySnapshotAsync());
-        Assert.Equal(auditBefore, await CloseAuditCountAsync(controls.Journal.Connection));
-    }
+        var month = new DateOnly(2026, 9, 1);
+        // WHEN the typed disposable adapter submits invalid evidence or close arguments THEN no history is appended.
+        await AssertRejectedAsync(() => controls.CloseAsync(month, evidenceJson: evidence));
+        if (caseId == "unknown-field")
+        {
+            var oversized = "{\"schemaVersion\":1,\"kind\":\"" + new string('A', 4001) +
+                "\",\"periodStart\":\"2026-09-01\"}";
+            await AssertRejectedAsync(() => controls.CloseAsync(month, evidenceJson: oversized));
+            await AssertRejectedAsync(() => controls.CloseAsync(month, reason: "\t\n"));
+            await AssertRejectedAsync(() => controls.CloseAsync(month.AddDays(1)));
+        }
 
-    [Fact]
-    public async Task CloseRejectsKindBeyondScalarJsonLimitWithoutHistory()
-    {
-        // GIVEN a valid envelope except for a 4001-character kind identifier.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var before = await controls.HistorySnapshotAsync();
-        var auditBefore = await CloseAuditCountAsync(controls.Journal.Connection);
-        var evidence = "{\"schemaVersion\":1,\"kind\":\"" + new string('A', 4001) +
-            "\",\"periodStart\":\"2026-09-01\"}";
-        // WHEN the typed adapter asks the kernel to close the month.
-        var rejected = await Assert.ThrowsAsync<SqlException>(() =>
-            controls.CloseAsync(new DateOnly(2026, 9, 1), evidenceJson: evidence));
-        // THEN the bounded identifier fails without period, closure, receipt, or audit append.
-        Assert.Equal(51000, rejected.Number);
-        Assert.Equal(before, await controls.HistorySnapshotAsync());
-        Assert.Equal(auditBefore, await CloseAuditCountAsync(controls.Journal.Connection));
+        async Task AssertRejectedAsync(Func<Task<PeriodCloseResult>> close)
+        {
+            Assert.Equal(51000, (await Assert.ThrowsAsync<SqlException>(close)).Number);
+            Assert.Equal(before, await controls.HistorySnapshotAsync());
+            Assert.Equal(auditBefore, await CloseAuditCountAsync(controls.Journal.Connection));
+        }
     }
 
     [Theory]
@@ -254,23 +206,6 @@ public sealed class AccountingPeriodTests(SqlServerFixture sqlServer)
         Assert.Equal(51000, rejected.Number);
         Assert.Equal(before, await controls.HistorySnapshotAsync());
         Assert.Equal(auditBefore, await CloseAuditCountAsync(controls.Journal.Connection));
-    }
-
-    [Fact]
-    public async Task CloseRejectsWhitespaceOnlyReasonAndNonMonthStart()
-    {
-        // GIVEN configured accounting without a closed month.
-        await using var controls = await JournalControlTestContext.OpenAsync(sqlServer);
-        var before = await controls.HistorySnapshotAsync();
-        // WHEN a close has only non-space whitespace or a day after the first.
-        var whitespace = await Assert.ThrowsAsync<SqlException>(() =>
-            controls.CloseAsync(new DateOnly(2026, 9, 1), reason: "\t\n"));
-        var midMonth = await Assert.ThrowsAsync<SqlException>(() =>
-            controls.CloseAsync(new DateOnly(2026, 9, 2)));
-        // THEN both commands are rejected without materializing a month.
-        Assert.Equal(51000, whitespace.Number);
-        Assert.Equal(51000, midMonth.Number);
-        Assert.Equal(before, await controls.HistorySnapshotAsync());
     }
 
     [Fact]

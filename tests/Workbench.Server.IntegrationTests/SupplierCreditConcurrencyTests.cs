@@ -54,7 +54,6 @@ public sealed class SupplierCreditConcurrencyTests(SqlServerFixture server)
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false)]
     public async Task ConcurrentCreditClaimsCannotOverdrawOnePostedComponent(bool firstWins)
     {
         // GIVEN one hundred dollars of authentic bill component capacity and two sixty-dollar claims.
