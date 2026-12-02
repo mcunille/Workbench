@@ -2,6 +2,11 @@
 
 > Make it exist first, you can make it good later.
 
+## Direction
+
+- **Cloud-native.** Reuse the existing Azure infrastructure and enforce tenant isolation from day one. Workbench must work with your computer off.
+- **AI-first.** Make Dot and Grok the primary way to use Workbench. Build the API around what the bots need to complete a workflow. Add a UI when a workflow calls for one.
+
 ## The Algorithm
 
 Use these steps in order when designing, building, and reviewing changes.
