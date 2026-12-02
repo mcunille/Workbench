@@ -50,6 +50,14 @@ workflow and provide the local URLs. State unavailable checks and remaining cove
 explicitly. Follow [Contributing](../CONTRIBUTING.md) for application delivery gates; focused task
 tests do not replace them.
 
+## Client API fixtures
+
+Service-admin transport tests reload the API module per simulated browser session to isolate
+its antiforgery token cache. Gem reference transport tests give a tenant entry and a shared
+entry the same ID to exercise origin-qualified requests. Multipart document fixtures deliberately
+send an advisory MIME type that disagrees with the filename. These tests verify the bytes and
+command sent by the client. Server validation owns content acceptance.
+
 ## Database setup
 
 Use `SqlServerFixture.CreateMigratedDatabaseAsync` when the test needs the current schema as a
