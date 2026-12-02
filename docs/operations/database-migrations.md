@@ -115,6 +115,12 @@ recognition attribution only after full ownership proof, including original and 
 identity. Conflicting/detached rows prevent repair of that group. It does not rebuild arbitrary future
 source adapters or amend financial events, and runtime users cannot invoke a repair endpoint.
 
+Run the backfill before attaching new predicates to the shared RLS policy. Derivation reads legacy
+tables under that policy, and changing it first can block compilation on its schema modification
+lock. The same migration transaction installs the predicates and runtime denials before committing
+the new tables or derived evidence. The payment correction migration installs the existing inverse
+implementation as an internal core and retains its recognition and bill guards.
+
 Disposable SQL tests have exercised fresh installation, upgrade with existing bills/recognition
 corrections from the actual merged BK-05 schema, guarded SQL backup/restore, exact replay, tenant
 isolation, attribution reconstruction and blocked Down. Recovery retains financial-group sequence,
@@ -136,6 +142,8 @@ financial history or reset migration markers as routine preview refresh.
 independent/effective holds, source capture, disposal and current recovery guards without rewriting
 merged migrations or financial hashes. Deploy matching binaries with older writers/workers stopped;
 the compatibility hold protects old cleanup readers but does not authorize mixed-version operation.
+BK-07 installs its final retention and readback helpers in this migration. Earlier source-query
+definitions stay frozen.
 
 Backfill authentic posted bill/payment/recognition evidence, including zero-value and reversed
 sources, with indefinite protection. Draft/review-only records are excluded. Legacy descriptive
@@ -159,6 +167,8 @@ records and owner procedures and adds report-only grants under tenant RLS. Exist
 journals, receipts and holds retain their bytes. No synthetic credit or refund is derived from a
 document or legacy journal. Restore the matching SQL and blob pair through the guarded recovery
 procedure. Down rejects with 50020 before dropping financial history.
+Large predecessor procedure definitions are stored in smaller source files and assembled into a
+single SQL batch per procedure during installation.
 
 ## Authoring and validating a migration
 

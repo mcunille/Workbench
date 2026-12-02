@@ -54,8 +54,6 @@ internal static class SupplierPaymentCorrections
         EXEC sys.sp_executesql @Definition;
         """;
 
-    // Install the existing inverse implementation once, behind an internal core.
-    // All predecessor recognition/bill guards remain in that body unchanged.
     internal const string KernelSql = """
         DECLARE @Definition nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'Accounting.CorrectJournal'));
         IF @Definition IS NULL OR CHARINDEX(N'IF @OriginalEventId IS NULL',@Definition)=0

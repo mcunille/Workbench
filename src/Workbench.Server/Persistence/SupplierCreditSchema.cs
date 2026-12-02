@@ -7,8 +7,6 @@ internal static class SupplierCreditSchema
 {
     internal static void Up(MigrationBuilder migrationBuilder, string migrationId)
     {
-        // Deployment metadata binds a private producer to its existing recorded posting
-        // permission. It stores no tenant facts and confers no business eligibility itself.
         migrationBuilder.Sql("""
             CREATE TABLE Purchasing.RecognitionSourceOwners(
               PostingPermission nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL PRIMARY KEY,
@@ -53,7 +51,6 @@ internal static class SupplierCreditSchema
             "Accounting.CorrectJournal", "Accounting.PostJournal", "Purchasing.PostRecognition", "Purchasing.PostSupplierCreditCore", "Purchasing.PostSupplierCredit", "Purchasing.RecordSupplierCashCore", "Purchasing.RecordSupplierRefund", "Purchasing.RecordSupplierRefundRepayment", "Security.ReadDatabaseReadiness"
         })
         {
-            // Large predecessor definitions remain one SQL batch, stored in bounded authored parts.
             var parts = procedure switch
             {
                 "Accounting.PostJournal" or "Purchasing.AppendSupplierEventGroup" => new[] { $"{procedure}.1", $"{procedure}.2", $"{procedure}.3" },

@@ -3,7 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class SupplierOpenItemEvents
 {
-    // Every effect is proved from immutable recognition, bill and journal evidence here.
     internal const string Sql = """
         CREATE PROCEDURE Purchasing.AppendSupplierEventGroup
           @TenantId uniqueidentifier,@GroupId uniqueidentifier,@RecordedAtUtc datetimeoffset,@Events nvarchar(max)

@@ -47,10 +47,6 @@ internal static class SupplierOpenItemSchema
         migrationBuilder.Sql(SupplierOpenItemSourceIntegration.Sql);
         migrationBuilder.Sql(SupplierOpenItemSourceIntegration.HooksSql);
         migrationBuilder.Sql(SupplierOpenItemBackfill.Sql);
-        // Derivation reads legacy tables protected by this policy. Attaching new
-        // predicates first can self-block its compilation on the policy's Sch-M
-        // lock. New tables and evidence remain uncommitted until every predicate
-        // and runtime denial below is installed in this same migration transaction.
         foreach (var table in new[] { "SupplierOpenItems", "SupplierItemMovements", "SupplierApplications",
             "SupplierApplicationReversals", "SupplierControlAttributions", "SupplierPayments",
             "SupplierPaymentCorrections", "SupplierFinancialGroups", "SupplierFinancialReceipts",

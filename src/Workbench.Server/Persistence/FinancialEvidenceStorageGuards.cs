@@ -7,8 +7,6 @@ internal static class FinancialEvidenceStorageGuards
 {
     internal static void Create(MigrationBuilder migration)
     {
-        // Task 3 replaces this predicate with durable disposal-receipt authority. Never infer
-        // authorization from expiry or Held alone. Ordinary PO Remove deliberately ignores it.
         migration.Sql("""
             CREATE FUNCTION Storage.FinancialEvidenceDeletionAuthorized(@TenantId uniqueidentifier,@AttachmentId uniqueidentifier)
             RETURNS bit AS BEGIN
@@ -67,9 +65,6 @@ internal static class FinancialEvidenceStorageGuards
             """);
     }
 
-    // Caller owns its transaction (and, for workers, the work-item lease lock). This command
-    // keeps attachment then revision locks through provider I/O. It never takes PO/Accounting locks.
-    // Task 3 supplies receipt authority in the function; physical conditions remain mandatory here.
     internal const string RequireDeletionSql = """
         CREATE PROCEDURE Storage.RequireFinancialEvidenceDeletion
           @TenantId uniqueidentifier,@AttachmentId uniqueidentifier,@PhysicalCleanup bit

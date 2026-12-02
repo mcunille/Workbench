@@ -3,9 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class PurchaseRecognitionPosting
 {
-    // Only trusted source adapters may call this procedure. Source capacity and eligibility evidence
-    // must be derived from durable upstream records under the transaction-owned accounting lock.
-    // There is deliberately no runtime EXECUTE grant or production fixture/source-authority hook.
     internal const string Sql = """
         CREATE PROCEDURE Purchasing.PostRecognition
           @ActorId uniqueidentifier,@SessionId uniqueidentifier,@RequestId uniqueidentifier,

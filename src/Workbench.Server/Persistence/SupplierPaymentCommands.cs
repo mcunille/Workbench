@@ -3,7 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class SupplierPaymentCommands
 {
-    // Identical pure command checks for recording and replacement preview.
     internal const string InputValidationSql = """
             IF (SELECT COUNT(*) FROM OPENJSON(@PaymentInput))<>20
               OR EXISTS(SELECT 1 FROM OPENJSON(@PaymentInput) WHERE [key] COLLATE Latin1_General_100_BIN2 NOT IN
@@ -34,7 +33,6 @@ internal static class SupplierPaymentCommands
               THROW 51000,'Invalid supplier payment values.',1;
         """;
 
-    // Shared read-only evidence shape; live document proof remains in ValidateBillEvidence.
     internal const string EvidenceValidationSql = """
             IF (SELECT COUNT(*) FROM OPENJSON(@EvidenceInput))<>2
               OR EXISTS(SELECT 1 FROM OPENJSON(@EvidenceInput) WHERE [key] COLLATE Latin1_General_100_BIN2 NOT IN('documents','missingEvidenceReason')
@@ -189,8 +187,6 @@ internal static class SupplierPaymentCommands
         EXEC sys.sp_executesql @Definition;
         """;
 
-    // This is part of AppendSupplierEventGroup: it owns the same event persistence
-    // boundary as recognition and applications, using journal identities only.
     internal const string EventsSql = """
           IF JSON_VALUE(@Events,'$[0].paymentId') IS NOT NULL
           BEGIN

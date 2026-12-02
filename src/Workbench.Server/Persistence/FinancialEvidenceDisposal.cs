@@ -68,7 +68,6 @@ internal static class FinancialEvidenceDisposal
               RETURN 1;
             END;
             """);
-        // Receipt authority permits the single recorded removal, never a later rewrite of identity or grace.
         migration.Sql("""
             CREATE TRIGGER Storage.BindFinancialDisposal ON Storage.Attachments AFTER UPDATE,DELETE AS BEGIN
               SET NOCOUNT ON;

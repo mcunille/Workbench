@@ -7,7 +7,6 @@ internal static class FinancialEvidenceRecovery
 {
     internal static void Create(MigrationBuilder migration)
     {
-        // Logical disposal is durable authority; elapsed grace controls physical deletion independently.
         migration.Sql("""
             CREATE FUNCTION Storage.FinanciallyProtectedRevision(@TenantId uniqueidentifier,@AttachmentId uniqueidentifier)
             RETURNS bit AS BEGIN

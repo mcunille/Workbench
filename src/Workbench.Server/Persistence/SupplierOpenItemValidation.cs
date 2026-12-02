@@ -3,8 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class SupplierOpenItemValidation
 {
-    // Shared structural normalization. Source, version, authority and capacity
-    // decisions belong to the named command and the append participant.
     internal const string Sql = """
         CREATE PROCEDURE Purchasing.ValidateSupplierFinancialCommand
           @Operation nvarchar(40),@Command nvarchar(max),@Canonical nvarchar(max) OUTPUT
