@@ -134,8 +134,6 @@ public sealed class IdentityOperationService(
     private async Task EnqueueAsync(SqlConnection connection, SqlTransaction transaction, Guid tenantId,
         Guid operationId, IdentityMessage message, CancellationToken cancellationToken)
     {
-        // The explicit local sink is non-delivering and deliberately holds messages
-        // only in memory for development. Real providers always use the SQL outbox.
         if (delivery is DevelopmentIdentityMessageDelivery)
         {
             return;

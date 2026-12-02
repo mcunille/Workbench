@@ -90,7 +90,9 @@ server/database and built UI response; it does not replace testing the requested
 ```
 
 Rerun `dev-up` after source changes. The workflow uses **built previews**, without Vite HMR
-or a background worker. It reuses an unchanged ready build and preserves data when refreshing.
+or a background worker. Serving the built UI with the API avoids detached host-process ownership
+and proxy or port coordination. The launcher reuses an unchanged ready build and preserves data
+when refreshing.
 Build inputs include tracked and untracked, non-ignored files under `src/Workbench.Server`,
 `src/Workbench.Database`, and `src/Workbench.Client`, plus the Dockerfile and explicit root build
 configuration. Generated outputs, `.env` files, and preview secrets are excluded. A source
@@ -104,6 +106,10 @@ reported URL: the previous port is preferred on restart, but a conflict can requ
 `dev-down` stops only this environment's services and retains its volumes, credentials, and state.
 Use `dev-up` to resume. Independent previews can remain signed in simultaneously in one browser.
 The state directory is ignored and restricted to the local account; it is not a backup.
+Dedicated SQL containers keep availability, schema experiments, and cleanup authority local to
+each checkout. The September 2026 delivery check observed about 2.2 GiB for two previews on one
+host, predominantly SQL Server. Treat that observation as historical, with capacity dependent
+on the host and workload.
 
 ## Failures and deliberate deletion
 
@@ -111,6 +117,11 @@ On interrupted startup, preserve `.dev-environment` and rerun `dev-up` after res
 failure. Existing credentials and committed bootstrap state are reused. Newer or divergent database
 migration history is rejected before migration. Do not edit migration-history rows, copy state
 between worktrees, or delete unfamiliar Docker resources to make a retry succeed.
+
+Development inspection uses the database owner to determine whether bootstrap has any tenant
+rows. A workload principal can see an empty result under tenant RLS even when tenants exist.
+Inspection reports which expected roles exist. The idempotent password-principal provisioning
+command validates actual principal membership and permissions.
 
 To remove this environment's database, blobs, containers, network, and local credentials, first
 inspect `dev-status`, then supply its exact environment ID:
@@ -149,6 +160,15 @@ node tests/Workbench.BrowserTests/node_modules/@playwright/test/cli.js install c
 if ($LASTEXITCODE -ne 0) { throw 'Browser install failed.' }
 ```
 
-See [Contributing](../CONTRIBUTING.md) for focused iteration and delivery gates, and the
-[approved preview design](specs/2026-09-09-worktree-development-environments.md) for lifecycle,
-ownership, and recovery contracts. A successful preview does not establish that these gates passed.
+When changing preview isolation, repeat browser acceptance with two ready disposable previews and
+an evidence directory outside Git. Browsers share cookies across localhost ports, so run both
+previews in one browser profile to catch collisions. In Development, the environment ID scopes the
+session and antiforgery cookie names and the data-protection application name. The check writes
+synthetic records and photos, stops and resumes the first preview, and verifies independent sign-out.
+
+```powershell
+node tests/Workbench.BuildTests/DevPreview.Browser.mjs <first-checkout> <second-checkout> <evidence-directory>
+```
+
+See [Contributing](../CONTRIBUTING.md) for focused iteration and delivery gates.
+A successful preview does not establish that these gates passed.

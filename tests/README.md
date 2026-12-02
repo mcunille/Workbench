@@ -244,6 +244,20 @@ The [browser ownership measurement record](../docs/specs/2026-09-25-test-browser
 maps responsive geometry to intercepted cases, identifies retained live retry/persistence/download
 journeys, and records the reduced label/encoding matrices, discovery changes and fault probes.
 
-The [case-budget measurement record](../docs/specs/2026-09-30-test-time-budget-results.md)
-maps the cheaper closure and grouped SQL guards to their retained contracts and
-records the 30-second gate policy, timing evidence and focused regression probes.
+### September 2026 SQL case-budget measurement
+
+The retained-closure SQL test uses a small genuine payment/application/reversal preview and
+synthetic identities for the large boundary. At exactly 1,000 events it reaches the later
+evidence-validation guard. At 1,001 it reaches the cap guard without changing the snapshot.
+This preserves inclusive cap and guard-order coverage. A fully valid 1,000-event plan and its
+serialization were deliberately dropped from the default gate. The grouped payment and application
+tests retain every invalid input and its rejection and no-partial-evidence assertions, while
+isolating state-dependent cases.
+
+The final full gate passed in 30m17s on one Windows host under
+verification run ID `ed39bdc33b4f4612af6542941328ca7d`. It used two server partitions, with no
+server or browser case over 30 seconds. The 36m28s historical run used the same partition count
+and encountered a browser startup failure. Separate case pruning and run-to-run
+variation also contributed to the difference. The targeted SQL probes detected changes to both
+cap boundaries, reversal counting, and the payment notes rejection. Playwright's runtime-budget
+regression checks that extending a timeout fails the gate even when the test body passes.

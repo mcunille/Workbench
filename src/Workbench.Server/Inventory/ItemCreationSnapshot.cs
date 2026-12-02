@@ -4,7 +4,6 @@ using Workbench.Server.Tenancy;
 
 namespace Workbench.Server.Inventory;
 
-// Captured once by the first checked edit, before the creation payload can change.
 public sealed class ItemCreationSnapshot : ITenantOwned
 {
     public Guid TenantId { get; set; }

@@ -32,7 +32,6 @@ internal static partial class PurchasingIdentitySchema
                 """);
             migrationBuilder.Sql($"GRANT EXECUTE ON [Purchasing].[{operation}DraftOrderV2] TO [workbench_web];");
         }
-        // Keep V1 canonicalization and receipt bytes intact; only matching pre-upgrade saves may run.
         migrationBuilder.Sql("""
             DECLARE @Old nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'[Purchasing].[SaveDraftOrder]'));
             SET @Old=REPLACE(@Old,N'CREATE PROCEDURE',N'ALTER PROCEDURE');

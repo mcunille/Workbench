@@ -8,7 +8,6 @@ internal static class ServiceAdminIdentitySchema
 {
     internal static void Up(MigrationBuilder migration, string migrationId)
     {
-        // SQL-owned command storage: never mapped into the tenant EF context.
         migration.Sql("""
             CREATE SCHEMA [ServiceAdministration] AUTHORIZATION [dbo];
             """);

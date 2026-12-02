@@ -8,7 +8,6 @@ public static class BlobIntegrity
 {
     public static Stream Open(Stream content, BlobContentIdentity expected) => new VerifiedStream(content, expected);
 
-    // Streaming consumers must observe successful EOF before treating the transfer as complete.
     private sealed class VerifiedStream(Stream content, BlobContentIdentity expected) : Stream
     {
         private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

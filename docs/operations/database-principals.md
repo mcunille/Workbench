@@ -88,6 +88,10 @@ separately with a protected administrative session; the
 [self-host helper](../../scripts/local-self-host/Provision-WorkerRoles.ps1) supplies the concrete
 self-host procedure. It refuses existing target users; inspect rather than overwrite them.
 
+The password-principal command validates all identifiers and reads every password file before
+starting the provisioning transaction. A repeated run preserves existing passwords and checks
+that each existing user has only its assigned Workbench role.
+
 For Azure SQL, `Workbench.Database principals provision-entra` requires a version 1 manifest with
 exactly all five workload roles and distinct `name`, `principalId`, and `clientId` values per identity.
 SQL application-user SIDs use client IDs; Azure RBAC/Exchange use principal IDs. Legacy `objectId`

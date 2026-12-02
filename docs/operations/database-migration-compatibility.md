@@ -45,6 +45,7 @@ versions and receipts. The unmerged intermediate supplier migration was consolid
 owner's request; the matching local preview was explicitly reconciled after verifying its final
 schema and retained data. Other development histories require a verified transition before
 refresh. Shipped migrations remain unchanged. Down is blocked.
+The migration installs its own frozen supplier-save definition. Earlier migrations keep their SQL.
 Stop all application writers before migration and deploy the matching beta API/client together
 only after the entire pending migration set completes. The final schema has one purchasing writer
 with PO-05 financial and confirmed supplier correction validation, no historical replay procedure,
@@ -67,5 +68,16 @@ boundaries and cannot be consolidated without either rewriting history or breaki
 upgrades. Verify fresh creation, main-line PO-05 upgrade, and an actual beta-only applied history,
 including preserved drafts/receipts, current financial saves, retired procedure absence, and
 blocked downgrade. See [API lifecycle](../api-lifecycle.md).
+
+The financial draft migration derives its V4 command from the installed predecessor. The purchase
+order migration extracts the complete installed financial validator, including supplier correction
+checks. Both fail the migration if their required anchors are absent or unexpected.
+After beta consolidation, the recognition migration updates the installed current writers while
+preserving their signatures, replay behavior, and state checks.
+
+Before the legacy replay route was retired, supplier identity migration preserved V1
+canonicalization and receipt bytes and allowed only matching pre-upgrade saves through that route.
+The later PO-03 migration introduced fingerprint 4 and content schema 3 as storage formats with
+lifetimes independent of the public beta API.
 
 The PO-03 changes were consolidated into `AddSupplierBasedDraftPricing`, retaining the final migration ID and final model. It installs V3 compatibility commands before V4 commands and keeps the destructive-rollback guard. Retained previews that already applied both earlier migrations keep their existing history and data unchanged; the final ID is already applied, so no schema work is repeated. A preview that applied only the removed structured-line migration is not a supported upgrade baseline and needs a separately planned transition; never reset its history automatically.

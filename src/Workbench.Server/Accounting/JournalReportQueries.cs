@@ -183,7 +183,6 @@ internal static partial class JournalReportQueries
         Guid tenant, DateOnly posting, DateTimeOffset recorded, Guid[] accounts, CancellationToken ct)
     {
         if (accounts.Length == 0) return new("0.0000", "0.0000");
-        // Page size is limited to 100, well below SQL Server's parameter limit.
         var ids = string.Join(',', accounts.Select((_, index) => $"@a{index}"));
         await using var command = Command(connection, tx, $"""
             SELECT CONVERT(varchar(64),SUM(CONVERT(decimal(38,4),l.Debit))),
@@ -228,8 +227,6 @@ internal static partial class JournalReportQueries
 
     private static ReportTotals SumSmall(IEnumerable<(string Debit, string Credit)> values)
     {
-        // Each page has at most 100 entries, but their combined value may exceed CLR decimal.
-        // SQL computes authoritative whole-filter and page totals when such ranges matter.
         var debit = System.Numerics.BigInteger.Zero;
         var credit = System.Numerics.BigInteger.Zero;
         foreach (var value in values)

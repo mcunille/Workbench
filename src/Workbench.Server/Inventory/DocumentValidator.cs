@@ -67,7 +67,6 @@ public sealed class DocumentValidator
                 throw new DocumentInputException(413, "Use an image with at most 40 million pixels and 12,000 pixels per edge.");
             using var image = new MagickImage();
             image.Warning += (_, _) => warning = true;
-            // Native progress is cooperative; deployment memory limits remain a required boundary.
             image.Progress += (_, args) => args.Cancel = timer.Elapsed > TimeSpan.FromMinutes(2);
             image.Read(content, new MagickReadSettings { Format = format });
             if (image.Width > 12000 || image.Height > 12000 || (ulong)image.Width * image.Height > 40_000_000)
@@ -151,8 +150,6 @@ public sealed class DocumentValidator
                     case DictionaryToken dictionary:
                         foreach (var pair in dictionary.Data)
                         {
-                            // Reject action entry points entirely, including unknown action subtypes.
-                            // Passive destinations may remain, but document actions are not qualified.
                             if (pair.Key == "A" || ActiveNames.Contains(pair.Key))
                                 throw InvalidPdf("Remove actions, active content, and embedded files from the PDF.");
                             Inspect(pair.Value, depth + 1);
@@ -193,7 +190,6 @@ public sealed class DocumentValidator
                 }
             }
             Inspect(document.Structure.Catalog.CatalogDictionary, 0);
-            // Traverse every current xref object, including objects absent from the visible page graph.
             foreach (var reference in document.Structure.CrossReferenceTable.ObjectOffsets.Keys)
                 if (visited.Add(reference)) Inspect(document.Structure.GetObject(reference).Data, 0);
             for (var page = 1; page <= document.NumberOfPages; page++)
@@ -207,7 +203,6 @@ public sealed class DocumentValidator
         catch (DocumentInputException) { throw; }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Parser messages can contain supplied content and are deliberately not exposed.
             throw InvalidPdf("The PDF is damaged, encrypted, or uses unsupported content.");
         }
     }
@@ -216,8 +211,6 @@ public sealed class DocumentValidator
 
     private static void RejectDecodeParameters(DictionaryToken dictionary)
     {
-        // PdfPig predictors may allocate from attacker-controlled row parameters before producing
-        // output (and zero-width rows can fail to make progress). No predictor path is qualified.
         if (dictionary.Data.ContainsKey("DecodeParms") || dictionary.Data.ContainsKey("DP"))
             throw InvalidPdf("PDF stream prediction parameters are not supported. Re-export the document without prediction.");
     }
@@ -273,12 +266,10 @@ public sealed class DocumentValidator
         public Memory<byte> Decode(Memory<byte> input, DictionaryToken dictionary, IFilterProvider provider, int index)
         {
             RejectDecodeParameters(dictionary);
-            // ASCII85's 'z' abbreviation expands one byte to four; check before its allocator.
             if (inner is Ascii85Filter && input.Length > MaximumDecodedBytes / 4)
                 throw InvalidPdf("The PDF stream exceeds pre-decode resource limits.");
             if (flate)
             {
-                // Bound expansion before PdfPig's allocating decoder, including object/xref streams.
                 using var source = new MemoryStream(input.ToArray(), false);
                 using var decoder = new ZLibStream(source, CompressionMode.Decompress);
                 Span<byte> buffer = stackalloc byte[8192];

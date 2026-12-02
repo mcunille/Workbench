@@ -2,8 +2,6 @@
 
 namespace Workbench.Server.Persistence;
 
-// Explicit release contract, independently checked against EF's migration inventory in tests.
-// Append ordinary migrations here; never derive this list from EF or edit historical SQL.
 public static class CurrentSchema
 {
     public static IReadOnlyList<string> Migrations { get; } = Array.AsReadOnly<string>(

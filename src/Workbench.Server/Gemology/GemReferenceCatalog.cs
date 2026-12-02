@@ -11,7 +11,6 @@ internal static class GemReferenceCatalog
     internal static async Task<IReadOnlyList<GemReferenceCatalogEntry>> ReadAsync(SqlConnection connection,
         SqlTransaction? transaction, CancellationToken cancellationToken, Guid? entryIdFilter = null)
     {
-        // Only the four shared catalog tables are read. No tenant context or tenant table participates.
         await using var command = new SqlCommand("""
             SELECT * FROM Gemology.Entries WHERE @Id IS NULL OR Id=@Id;
             SELECT * FROM Gemology.Aliases WHERE @Id IS NULL OR EntryId=@Id ORDER BY EntryId,Position;

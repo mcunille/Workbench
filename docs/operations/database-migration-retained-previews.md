@@ -2,6 +2,11 @@
 
 [Return to the main entry](database-migrations.md).
 
+Development inspection checks migration history against ordered lineages. It recognizes the
+complete pre-consolidation PO-03 sequence and the explicitly supported retained financial and beta
+lineages, including their ordered upgrade prefixes. The removed PO-03 step on its own is rejected.
+Compatibility inspection leaves the applied history intact.
+
 ### Retained PO-04 development preview reconciliation
 
 PO-04's three development migrations (`20260918030000`, `20260918040000`, and

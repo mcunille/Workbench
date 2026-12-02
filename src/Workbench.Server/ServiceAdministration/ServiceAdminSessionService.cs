@@ -50,8 +50,6 @@ public sealed class ServiceAdminSessionService
         }
         var result = _hasher.VerifyHashedPassword(account ?? DummyAccount, account?.PasswordHash ?? DummyHash.Value, password);
         if (account is null || !account.IsEnabled || result == PasswordVerificationResult.Failed) return null;
-        // Compatible older hashes authenticate without giving the web principal password-write authority.
-        // Credential replacement, including upgrades, remains an audited operator reset.
         return new VerifiedServiceAdmin(account.Id, account.SecurityVersion);
     }
 
@@ -76,9 +74,6 @@ public sealed class ServiceAdminSessionService
     {
         if (!SessionToken.TryHash(token, out var hash)) return null;
         await using var connection = await OpenAsync(cancellationToken);
-        // Shared-detail reads use Serializable, which survives on pooled connections.
-        // Resolution owns an independent transaction with the original Read Committed
-        // semantics; retain the procedure's explicit account and session locks.
         await using var command = new SqlCommand("""
             SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
             EXEC ServiceAdministration.ResolveSession @TokenHash,@Now,@IdleTimeoutSeconds;

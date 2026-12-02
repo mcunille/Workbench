@@ -57,8 +57,6 @@ internal static class ItemPackageSnapshot
         }
         var exportedAt = timeProvider.GetUtcNow();
         await transaction.CommitAsync(cancellationToken);
-        // Newly retired current attachments retain bytes for seven days, protecting the captured
-        // immutable revisions after releasing SQL locks for the two-minute preparation.
         return (items, documents, exportedAt);
     }
 }

@@ -15,8 +15,6 @@ public sealed partial class AttachmentService
         try { await store.StageAsync(id, content, 10 * 1024 * 1024, cancellationToken); }
         catch (IOException)
         {
-            // A prior attempt may already have staged or published this immutable identity.
-            // Only successful publication and complete digest verification permit finalization.
         }
         await store.PublishAsync(id, cancellationToken);
         await using var verified = BlobIntegrity.Open(await store.OpenReadAsync(id, cancellationToken), expected);

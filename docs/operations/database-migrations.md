@@ -220,8 +220,14 @@ Permission probes exercise actual restricted principals; see the
 
 Generate application migrations with explicit `--context WorkbenchDbContext`, for example
 `dotnet ef migrations add <Name> --project src/Workbench.Server --context WorkbenchDbContext`.
-The web host also has a tenant-free `DataProtectionKeyDbContext` for the existing key table; it
-does not own application migrations. Service-admin command storage remains SQL-owned, so the
+The shipped designers through `AddSupplierCreditsAndRefunds` reuse frozen target-model definitions
+in `Persistence/Migrations/HistoricalModels`. Future migrations use their own scaffolded designer
+and update the current model snapshot. Leave the shared historical definitions frozen when the model
+changes.
+
+The web host also has a tenant-free `DataProtectionKeyDbContext` for the existing key table, including
+when a cold service-admin sign-in loads the key ring. Application migrations own the schema.
+Service-admin command storage remains SQL-owned, so the
 application designer and snapshot do not map its accounts or sessions into tenant EF authority.
 
 `Persistence/CurrentSchema.cs` declares the ordered release migration history; its final entry
@@ -230,8 +236,10 @@ Append an ordinary migration there when adding its EF migration. `CurrentSchemaT
 the complete contract with the compiled EF inventory, independently of applied database history.
 Keeping the manifest explicit makes an accidental migration omission, rename or addition a
 discrepancy requiring review; deriving the expectation from EF would hide that discrepancy.
-The SQL migration must still advance the readiness procedure's marker explicitly. Historical
-migration SQL and upgrade fixture IDs remain immutable.
+The SQL migration must still advance the readiness procedure's marker explicitly. The application
+passes its expected marker to the database and independently probes its invitation and inventory
+contracts and permissions. These checks prevent older readiness procedures from certifying
+contracts they predate. Historical migration SQL and upgrade fixture IDs remain immutable.
 
 Current-history integration assertions use `MigrationHistoryAssertions` to compare every ID in
 order, including explicitly named retained preview migrations. Dedicated migration tests check

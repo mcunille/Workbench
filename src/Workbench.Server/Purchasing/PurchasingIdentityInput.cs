@@ -20,7 +20,6 @@ internal static class PurchasingIdentityInput
     {
         var website = Trim(input);
         if (website is null) return null;
-        // Preserve explicit schemes, including unsupported ones, for authoritative validation below.
         var colon = website.IndexOf(':');
         if (colon >= 0 && Uri.CheckSchemeName(website[..colon])) return website;
         var candidate = "https://" + website;

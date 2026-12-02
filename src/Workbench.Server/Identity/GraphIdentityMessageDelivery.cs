@@ -89,8 +89,6 @@ public sealed class GraphIdentityMessageDelivery(GraphOptions options, HttpClien
             }
         }
         catch (HttpRequestException) { throw new GraphDeliveryException(true); }
-        // Credential failures can wrap temporary managed-identity endpoint outages.
-        // Let the durable queue enforce its attempt limit rather than discard valid mail.
         catch (CredentialUnavailableException) { throw new GraphDeliveryException(true); }
         catch (AuthenticationFailedException) { throw new GraphDeliveryException(true); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -100,7 +98,6 @@ public sealed class GraphIdentityMessageDelivery(GraphOptions options, HttpClien
     }
 }
 
-// Web admission validates configuration but never has a credential capable of sending mail.
 public sealed class QueuedGraphIdentityMessageDelivery(GraphOptions options) : IIdentityMessageDelivery
 {
     public bool IsAvailable { get { options.Validate(); return true; } }

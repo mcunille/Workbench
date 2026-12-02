@@ -68,7 +68,6 @@ public sealed class SmtpIdentityMessageDelivery(SmtpOptions options) : IIdentity
 
     private async Task ConnectAsync(SmtpClient client, CancellationToken cancellationToken)
     {
-        // Do not attach a protocol logger or override certificate validation.
         await client.ConnectAsync(options.Host, options.Port,
             options.Security == "StartTls" ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect,
             cancellationToken);

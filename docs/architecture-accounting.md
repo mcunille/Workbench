@@ -11,7 +11,8 @@ activates bookkeeping. [Accounting setup](accounting.md) describes the user work
 Accounting administrator and Accounting reader are fixed roles with explicit permission claims;
 existing `TenantUsersManage` authority assigns them through a restricted command. Neither role is
 granted automatically. Role/claim tables deny direct runtime mutation, and accounting permissions
-are resolved only from roles. Assignment and user-state changes serialize to preserve access checks.
+are resolved only from roles. Role assignment and user-state transitions acquire the same
+tenant Accounting lock before reading users and roles, preserving consistent access checks.
 
 `Accounting.Accounts`, `Configurations`, `Revisions`, and `Receipts` have tenant RLS and restricted
 writes through `Accounting.Save`. The command validates current session/role authority, serializes
@@ -37,6 +38,9 @@ Amounts use decimal(28,4), checked wider accumulation and scale 0–4; no silent
 Journal and trial-balance GET APIs independently require `AccountingReportsRead`, use exact decimal
 strings and capture each response in a SERIALIZABLE read. Posting and recorded-time cutoffs apply
 together. Recorded time is not commit order and paginated reads are not frozen export snapshots.
+Whole-filter and trial-balance page totals aggregate in SQL using `decimal(38,4)`. The trial-balance
+page supplies at most 100 account parameters. Account-journal page totals use fixed-unit
+`BigInteger` sums because even a single page can exceed CLR decimal range.
 The conservative tenant lock shares configuration, posting and archive coordination across replicas.
 Narrowing it requires measured contention and an explicit lock-order design; an in-process mutex
 cannot replace it. Typed source commands check current authority before receipt replay, then validate
@@ -86,8 +90,9 @@ correction and closing. Once any recognition history exists, the PO supplier ide
 
 Corrections discover the complete stored dependency group and append inverses and optional replacement
 events with one database-owned instant. The generic accounting kernel refuses isolated correction of
-a recognition journal. Authorized journal detail includes immutable recognition and matching evidence;
-posting-date and recorded-time report filters continue to select financial activity independently.
+a recognition journal. Authorized journal detail includes immutable recognition and matching evidence.
+Bill-backed recognition shares the bill's evidence set, while standalone sides own evidence by
+event ID. Posting-date and recorded-time report filters select financial activity independently.
 Replacement creates a fresh successor unit linked to its predecessor and correction group. Original
 classification and quantity remain immutable; consumers follow successor links across corrections.
 Capacity and the single rounding allowance count surviving claims across all revisions of the
@@ -123,8 +128,10 @@ sources/corrections, control attribution, financial groups and canonical receipt
 keys, RLS and denied direct runtime DML protect them. One group has a database-owned recorded instant;
 item/application/payment versions are coordination metadata, not mutable balances. Structured bill
 posting and supported non-bill recognition corrections derive item evidence atomically from stored
-source/journal ownership. Gross funding capacity and net journal effects remain distinct, including
-fully allocated payments with no advance journal line.
+source/journal ownership. The versioned payment snapshot freezes account and party metadata,
+private document revisions or explicit missing evidence, and immediate allocations. Gross funding
+capacity and net journal effects remain distinct, including fully allocated payments with no
+advance journal line.
 
 Restricted commands enforce decimal(28,4), configured scale, one supplier/PO/currency, current
 authority before replay and historical capacity on both sides at every affected posting boundary.
@@ -139,20 +146,28 @@ finalizing the receipt. Public financial entry and bookkeeping activation remain
 262,144-byte and 1,000-event bounds include the proposed journals.
 
 Four GET accounting routes expose items, detail, history and reconciliation with AccountingReportsRead.
-Under a shared Accounting lock, each transaction captures journal/group sequence ceilings and reads
-tenant-qualified immutable metadata into an in-memory snapshot, then commits and disposes the
-transaction before indexing evidence and computing responses. Protected cursors bind those ceilings,
-tenant, route, filters, page size and inclusive posting/recorded cutoffs. Exact fixed-unit BigInteger
+The shared query parameter type describes OpenAPI. The report filter parser owns strict validation.
+Each transaction takes a shared lock on the tenant Accounting resource with the same principal
+used by writers before resolving the recorded-time cutoff and journal/group sequence ceilings.
+It captures tenant-qualified immutable metadata, then releases the lock before indexing evidence
+and computing responses.
+Protected cursors bind those ceilings, tenant, route, filters, page size and inclusive
+posting/recorded cutoffs. Exact fixed-unit BigInteger
 aggregation compares all four control families against independent historical journal totals, including
-archived mappings and unknown or zero-net unattributed activity. Source validation follows durable
-source/revision/correction/receipt links and exact historical journal ordinals, not equal amounts or
-timestamps alone. The web role has narrow read access to three RLS-protected proof/identity functions.
+archived mappings and unknown or zero-net unattributed activity. Validation checks the complete
+effects per source and item so offsetting errors still invalidate reconciliation when account totals
+agree. Source validation follows durable source, revision, correction and receipt links and
+verifies exact historical journal ordinals. Inverse effects preserve historical line ownership.
+Payment proof checks the original movements and debt ordinals. The web role has narrow read access
+to three RLS-protected proof/identity functions. They compare immutable source and receipt envelopes
+in SQL so the readback can project metadata.
 
 Pages contain at most 200 rows; this does not bound capture or processing. Duplicate-preserving keyed
-lookups replace repeated whole-history scans, and indexing, projection and reconciliation observe
-request cancellation outside the shared Accounting lock. Snapshot capture still holds that lock and
-loads metadata proportional to tenant history; capture memory and latency remain unmeasured. No
-throughput, latency or maximum-history bound has been established.
+lookups retain all attribution evidence and avoid repeated history scans. Indexing, projection
+and reconciliation observe request cancellation outside the shared Accounting lock. The page sort
+preserves that cancellation even when the comparer exception is wrapped. Snapshot capture still
+holds the shared lock and loads metadata proportional to tenant history. Capture memory and
+latency remain unmeasured. No throughput, latency or maximum-history bound has been established.
 
 The single forward migration follows merged BK-05. Supported recognition attribution can be rebuilt
 only after full source/group/item/movement/journal identity proof; it adds missing derived attribution

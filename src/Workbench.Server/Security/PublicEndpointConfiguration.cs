@@ -49,8 +49,6 @@ public static class PublicEndpointConfiguration
             {
                 throw new InvalidOperationException("Azure environment metadata trust requires exactly one hop and no proxy address lists.");
             }
-            // Explicit deployment opt-in: all environment workloads are trusted ONLY for forwarded metadata.
-            // Empty lists accept changing platform peers; this does not authenticate callers or grant data access.
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             return;
         }
@@ -101,8 +99,6 @@ public static class PublicEndpointConfiguration
         }
         var address = network.BaseAddress.GetAddressBytes();
         var mapped = IPAddress.Parse("::ffff:192.0.2.1").GetAddressBytes();
-        // Compare the network prefix to mapped IPv4 space (::ffff:0:0/96) directly;
-        // IPNetwork.Contains can normalize mapped addresses and obscure this overlap.
         for (var bit = 0; bit < Math.Min(network.PrefixLength, 96); bit++)
         {
             var mask = 1 << (7 - bit % 8);

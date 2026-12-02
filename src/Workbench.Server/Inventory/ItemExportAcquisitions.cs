@@ -7,7 +7,6 @@ namespace Workbench.Server.Inventory;
 
 internal static class ItemExportAcquisitions
 {
-    // Caller holds the serializable item snapshot transaction throughout this read.
     internal static async Task<Dictionary<Guid, ExportAcquisition>> CaptureAsync(
         WorkbenchDbContext database, string scope, CancellationToken cancellationToken)
     {
