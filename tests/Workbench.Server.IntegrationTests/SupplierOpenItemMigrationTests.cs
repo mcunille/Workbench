@@ -38,7 +38,7 @@ public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
     {
         // GIVEN independent old invoice journals, one with unsupported control-purpose evidence.
         await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer, "20260928034802_AddSupplierBills");
-        var valid = await context.CommandAsync("Invoice", cost: "306.60"); await context.PostAsync(valid.ToJsonString());
+        var valid = await context.CommandAsync("Invoice", cost: "306.60"); var validPosting = await context.PostAsync(valid.ToJsonString());
         var invalid = await context.CommandAsync("Invoice", cost: "40"); var posted = await context.PostAsync(invalid.ToJsonString());
         await PurchaseRecognitionCorrectionTests.AdminAsync(context, wrongSourceRevision
             ? $"UPDATE Accounting.SourceEvents SET SourceRevision=NEWID() WHERE Id=(SELECT SourceEventId FROM Accounting.JournalEntries WHERE Id='{posted.JournalIds[0]}')"
@@ -46,21 +46,18 @@ public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
         var before = await SnapshotAsync(context);
         // WHEN upgraded THEN only proven control evidence creates capacity and no original evidence changes.
         await DatabaseMigrator.MigrateToAsync(context.Journal.Application.AdminConnectionString, TargetMigration, default);
+        if (wrongSourceRevision)
+        {
+            await SupplierOpenItemRecoveryTests.DeriveAsync(new SupplierBillTestContext(context));
+        }
         Assert.Equal(before, await SnapshotAsync(context));
         Assert.Equal(306.60m, await PurchaseRecognitionCorrectionTests.ScalarAsync<decimal>(context, "SELECT SUM(Amount) FROM Purchasing.SupplierItemMovements"));
         Assert.Equal(1, await PurchaseRecognitionCorrectionTests.ScalarAsync<int>(context, "SELECT COUNT(*) FROM Purchasing.SupplierOpenItems"));
-        if (wrongSourceRevision)
-        {
-            // WHEN derivation is repeated THEN unsupported legacy control remains visible, without guessed capacity.
-            var bills = new SupplierBillTestContext(context);
-            await SupplierOpenItemRecoveryTests.DeriveAsync(bills);
-            var report = await SupplierOpenItemRecoveryTests.ReadAsync(bills);
-            Assert.False(report.IsComplete);
-            Assert.True(report.UnresolvedTenantControlCount > 0);
-            Assert.Equal("306.60", report.Controls.WholeFilterTotals.Payable);
-            Assert.Contains(report.Controls.Items, control => control.MissingAttributionCount > 0);
-            Assert.Equal(before, await SnapshotAsync(context));
-        }
+        Assert.Equal(validPosting.JournalIds[0], await PurchaseRecognitionCorrectionTests.ScalarAsync<Guid>(context,
+            "SELECT DISTINCT JournalId FROM Purchasing.SupplierControlAttributions"));
+        Assert.Equal(0, await PurchaseRecognitionCorrectionTests.ScalarAsync<int>(context, $"""
+            SELECT COUNT(*) FROM Purchasing.SupplierControlAttributions WHERE JournalId='{posted.JournalIds[0]}'
+            """));
     }
 
     [Fact]

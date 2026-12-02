@@ -77,7 +77,9 @@ public static class OnlineBackup
             var destination = prefix + "objects/" + key;
             content.Position = 0;
             try { await archive.CreateAsync(destination, content, cancellationToken); }
-            catch (BackupObjectExistsException) { }
+            catch (BackupObjectExistsException)
+            {
+            }
             await using (var stored = await archive.OpenAsync(destination, cancellationToken))
             {
                 var actual = await BlobTransfer.CopyAsync(stored, Stream.Null, Math.Max(1, version.Length), cancellationToken);
