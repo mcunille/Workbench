@@ -221,6 +221,27 @@ public sealed class SupplierCorrectionPreviewContractTests(SqlServerFixture serv
         Assert.Equal(before, await SupplierOpenItemAtomicityTests.SnapshotAsync(context.Payments));
     }
 
+    internal static async Task AssertGroupTimestampAsync(SupplierCreditTestContext context, Guid group)
+    {
+        Assert.Equal(1, await context.Bills.ScalarAsync<int>($"""
+            SELECT COUNT(*)
+            FROM Purchasing.SupplierSourceCorrections correction
+            JOIN Purchasing.SupplierFinancialGroups financialGroup
+              ON financialGroup.TenantId=correction.TenantId AND financialGroup.Id=correction.GroupId
+            WHERE correction.GroupId='{group}' AND correction.RecordedAtUtc=financialGroup.RecordedAtUtc
+              AND EXISTS (SELECT 1 FROM Purchasing.SupplierItemMovements movement
+                WHERE movement.TenantId=correction.TenantId AND movement.GroupId=correction.GroupId)
+              AND NOT EXISTS (SELECT 1 FROM Purchasing.SupplierItemMovements movement
+                WHERE movement.TenantId=correction.TenantId AND movement.GroupId=correction.GroupId
+                  AND movement.RecordedAtUtc<>correction.RecordedAtUtc)
+              AND NOT EXISTS (SELECT 1 FROM Purchasing.SupplierSourceCorrectionMembers member
+                JOIN Accounting.JournalEntries journal ON journal.TenantId=member.TenantId AND journal.Id=member.JournalId
+                JOIN Accounting.SourceEvents source ON source.TenantId=journal.TenantId AND source.Id=journal.SourceEventId
+                WHERE member.TenantId=correction.TenantId AND member.GroupId=correction.GroupId
+                  AND (journal.RecordedAtUtc<>correction.RecordedAtUtc OR source.RecordedAtUtc<>correction.RecordedAtUtc));
+            """));
+    }
+
     internal static async Task AssertJournalLinesAsync(SupplierCreditTestContext context, JsonObject plan, JsonObject result)
     {
         var group = Guid.Parse(result["groupId"]!.GetValue<string>());

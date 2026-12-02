@@ -33,28 +33,23 @@ public sealed class SupplierRefundValidationTests(SqlServerFixture sqlServer)
         Assert.Equal(-160m, await context.BankBalanceAsync());
     }
 
-    [Theory]
-    [InlineData("0")]
-    [InlineData("-1")]
-    [InlineData("40.001")]
-    [InlineData("40.00001")]
-    [InlineData("1000000000000000000000000")]
-    [InlineData("41")]
-    public async Task InvalidGrossReceiptCannotCreatePartialMoney(string amount)
+    [Fact]
+    public async Task InvalidGrossReceiptCannotCreatePartialMoney()
     {
-        // GIVEN a genuine advance and an explicit forty-dollar settlement.
         await using var context = await SupplierCreditTestContext.OpenAsync(sqlServer);
-        var deposit = await context.Payments.CommandAsync("100"); await context.Payments.RecordAsync(deposit);
-        var advance = Guid.Parse(deposit["paymentId"]!.GetValue<string>());
-        var command = await context.RefundCommandAsync([(advance, "40")]); command["amount"] = amount;
-        var journals = await context.Bills.ScalarAsync<int>("SELECT COUNT(*) FROM Accounting.JournalEntries");
-        // WHEN invalid precision, range, sign, or gross attribution is submitted.
-        var error = await Assert.ThrowsAsync<SqlException>(() => context.Bills.ExecuteAsync("RecordSupplierRefund", Guid.NewGuid(), command));
-        // THEN admission fails before any cash source or ledger effect exists.
-        Assert.Equal(51000, error.Number);
-        Assert.Equal(100m, await context.BalanceAsync(advance));
-        Assert.Equal(journals, await context.Bills.ScalarAsync<int>("SELECT COUNT(*) FROM Accounting.JournalEntries"));
-        Assert.Equal(0, await context.Bills.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierCashSources"));
+        var command = await RefundWithMissingTargetAsync(context);
+        var before = await SupplierPaymentValidationTests.Counts(context.Payments);
+        var validAmount = await Assert.ThrowsAsync<SqlException>(() => context.Bills.ExecuteAsync("RecordSupplierRefund", Guid.NewGuid(), command));
+        Assert.Equal(51009, validAmount.Number);
+
+        foreach (var amount in new[] { "0", "-1", "40.001", "40.00001", "1000000000000000000000000", "41" })
+        {
+            command["amount"] = amount;
+            var error = await Assert.ThrowsAsync<SqlException>(() => context.Bills.ExecuteAsync("RecordSupplierRefund", Guid.NewGuid(), command));
+            Assert.True(error.Number == 51000, $"Gross receipt amount {amount} returned SQL error {error.Number}.");
+            Assert.Equal(before, await SupplierPaymentValidationTests.Counts(context.Payments));
+            Assert.Equal(0, await context.Bills.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierCashSources"));
+        }
     }
 
     [Theory]
@@ -99,9 +94,7 @@ public sealed class SupplierRefundValidationTests(SqlServerFixture sqlServer)
     [InlineData("ArchivedBank")]
     public async Task ReceiptFundingMustBeActualBankOrCash(string kind)
     {
-        // GIVEN a genuine asset to settle, but an unsupported receipt funding account.
         await using var context = await SupplierCreditTestContext.OpenAsync(sqlServer);
-        var deposit = await context.Payments.CommandAsync("100"); await context.Payments.RecordAsync(deposit);
         var account = context.Bills.Recognition.Accounts["Prepayment"];
         if (kind != "General")
         {
@@ -112,12 +105,25 @@ public sealed class SupplierRefundValidationTests(SqlServerFixture sqlServer)
             if (kind == "ArchivedBank") await context.Bills.Journal.SaveAsync(Guid.NewGuid(), "ArchiveAccount",
                 """{"isArchived":true}""", account, created.Version);
         }
-        var command = await context.RefundCommandAsync([(Guid.Parse(deposit["paymentId"]!.GetValue<string>()), "40")]);
+        var command = await RefundWithMissingTargetAsync(context);
         command["fundingAccountId"] = account.ToString();
         command["expectedFundingAccountVersion"] = (await context.Bills.ScalarAsync<Guid>($"SELECT Version FROM Accounting.Accounts WHERE Id='{account}'")).ToString();
         // WHEN a general, card, or archived bank account is offered THEN it cannot record actual incoming cash.
         var error = await Assert.ThrowsAsync<SqlException>(() => context.Bills.ExecuteAsync("RecordSupplierRefund", Guid.NewGuid(), command));
         Assert.Equal(51004, error.Number);
-        Assert.Equal(-100m, await context.BankBalanceAsync());
+        Assert.Equal(0m, await context.BankBalanceAsync());
+    }
+
+    private static async Task<JsonObject> RefundWithMissingTargetAsync(SupplierCreditTestContext context)
+    {
+        var command = await context.RefundCommandAsync([]);
+        command["amount"] = "40";
+        command["settlements"]!.AsArray().Add(new JsonObject
+        {
+            ["itemId"] = Guid.NewGuid().ToString(),
+            ["expectedItemVersion"] = "0x0000000000000001",
+            ["amount"] = "40"
+        });
+        return command;
     }
 }

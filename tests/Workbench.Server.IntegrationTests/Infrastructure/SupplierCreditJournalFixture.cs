@@ -5,21 +5,18 @@ using Xunit;
 
 namespace Workbench.Server.IntegrationTests.Infrastructure;
 
-public sealed class SupplierCreditJournalFixture(SqlServerFixture server) : IAsyncLifetime
+public sealed class SupplierRefundedCreditFixture(SqlServerFixture server) : SupplierCreditJournalFixture(server, refund: true);
+
+public sealed class SupplierAllocatedCreditFixture(SqlServerFixture server) : SupplierCreditJournalFixture(server, refund: false);
+
+public abstract class SupplierCreditJournalFixture(SqlServerFixture server, bool refund) : IAsyncLifetime
 {
     private sealed record History(SqlServerFixture.SqlDatabaseTemplate Database, SupplierContextState State,
         Guid Bill, Guid Credit, Guid? Settlement);
 
-    private History _refunded = null!;
-    private History _allocated = null!;
+    private History _history = null!;
 
     public async Task InitializeAsync()
-    {
-        _refunded = await PrepareAsync(refund: true);
-        _allocated = await PrepareAsync(refund: false);
-    }
-
-    private async Task<History> PrepareAsync(bool refund)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         await using var context = await SupplierCreditTestContext.OpenAsync(server);
@@ -50,15 +47,14 @@ public sealed class SupplierCreditJournalFixture(SqlServerFixture server) : IAsy
         await context.Bills.AdminAsync($"DELETE FROM [Identity].Sessions; DROP USER [{principal.Replace("]", "]]", StringComparison.Ordinal)}];");
         var database = await server.CaptureTemplateAsync(context.Bills.Journal.Application.AdminConnectionString);
         Console.WriteLine($"Prepared genuine {(refund ? "refunded" : "allocated")} credit history in {clock.Elapsed.TotalSeconds:F3}s; included in gate wall time.");
-        return new(database, state, bill, credit, settlement);
+        _history = new(database, state, bill, credit, settlement);
     }
 
-    internal async Task<(SupplierCreditTestContext Context, Guid Bill, Guid Credit, Guid? Settlement)> OpenAsync(bool refund)
+    internal async Task<(SupplierCreditTestContext Context, Guid Bill, Guid Credit, Guid? Settlement)> OpenAsync()
     {
-        var history = refund ? _refunded : _allocated;
-        var database = await server.RestoreTemplateAsync(history.Database);
-        var paymentContext = await SupplierPaymentTestContext.RestoreAsync(database, history.State);
-        return (await SupplierCreditTestContext.RestoreAsync(paymentContext), history.Bill, history.Credit, history.Settlement);
+        var database = await server.RestoreTemplateAsync(_history.Database);
+        var paymentContext = await SupplierPaymentTestContext.RestoreAsync(database, _history.State);
+        return (await SupplierCreditTestContext.RestoreAsync(paymentContext), _history.Bill, _history.Credit, _history.Settlement);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

@@ -7,13 +7,13 @@ using Xunit;
 namespace Workbench.Server.IntegrationTests;
 
 [Collection(SqlServerCollection.Name)]
-public sealed class SupplierCreditCorrectionJournalTests(SupplierCreditJournalFixture fixture) : IClassFixture<SupplierCreditJournalFixture>
+public sealed class SupplierRefundedCreditCorrectionJournalTests(SupplierRefundedCreditFixture fixture) : IClassFixture<SupplierRefundedCreditFixture>
 {
     [Fact]
     public async Task RefundedCredit18CorrectedTo10PreservesCashAndLeavesDebt()
     {
         // GIVEN a paid bill, authentic credit and actual refund of eighteen.
-        var prepared = await fixture.OpenAsync(refund: true);
+        var prepared = await fixture.OpenAsync();
         await using var context = prepared.Context;
         var (bill, original, settlement) = (prepared.Bill, prepared.Credit, prepared.Settlement!.Value);
         var cashBefore = await context.CashEvidenceAsync(); var originalBefore = await context.CreditEvidenceAsync(original);
@@ -45,15 +45,19 @@ public sealed class SupplierCreditCorrectionJournalTests(SupplierCreditJournalFi
         Assert.Equal(90m, await context.Bills.Recognition.BalanceAsync("Expense"));
         Assert.Equal(group, await context.Bills.ScalarAsync<Guid>($"SELECT GroupId FROM Purchasing.SupplierCredits WHERE Id='{successor}'"));
         Assert.Equal(group, await context.Bills.ScalarAsync<Guid>($"SELECT GroupId FROM Purchasing.SupplierCashSettlementReleases WHERE SettlementId='{settlement}'"));
-        Assert.Equal(1, await context.Bills.ScalarAsync<int>($"SELECT COUNT(DISTINCT RecordedAtUtc) FROM Purchasing.SupplierItemMovements WHERE GroupId='{group}'"));
+        await SupplierCorrectionPreviewContractTests.AssertGroupTimestampAsync(context, group);
         Assert.Equal(0, await context.Bills.ScalarAsync<int>($"SELECT COUNT(*) FROM Accounting.JournalLines line JOIN Accounting.JournalEntries journal ON journal.TenantId=line.TenantId AND journal.Id=line.JournalId WHERE line.AccountPurpose IN('Bank','Cash') AND journal.Id IN(SELECT JournalId FROM Purchasing.SupplierSourceCorrectionMembers WHERE GroupId='{group}' AND JournalId IS NOT NULL)"));
     }
+}
 
+[Collection(SqlServerCollection.Name)]
+public sealed class SupplierCreditCorrectionJournalTests(SupplierAllocatedCreditFixture fixture) : IClassFixture<SupplierAllocatedCreditFixture>
+{
     [Fact]
     public async Task AllocatedCreditCorrectionReleasesAndExplicitlyReapplies()
     {
         // GIVEN a credit of thirty with twenty applied to its bill.
-        var prepared = await fixture.OpenAsync(refund: false);
+        var prepared = await fixture.OpenAsync();
         await using var context = prepared.Context;
         var (bill, original) = (prepared.Bill, prepared.Credit);
         var replacement = await context.CreditCommandAsync(bill, "25", "2026-09-20");
@@ -88,7 +92,7 @@ public sealed class SupplierCreditCorrectionJournalTests(SupplierCreditJournalFi
     public async Task EqualInverseLinesCannotSwapOriginalApplicationOwnership()
     {
         // GIVEN two posted applications with identical journal lines and distinct original ownership.
-        var prepared = await fixture.OpenAsync(refund: false);
+        var prepared = await fixture.OpenAsync();
         await using var context = prepared.Context;
         var input = await context.CorrectionCommandAsync("Credit", prepared.Credit, null);
         await context.CaptureCorrectionPlanAsync(input);
@@ -118,7 +122,7 @@ public sealed class SupplierCreditCorrectionJournalTests(SupplierCreditJournalFi
     public async Task ReplacementGroupsSharedExpenseControlsByTheirHistoricalRevision()
     {
         // GIVEN two posted bills using different revisions of the same expense account.
-        var prepared = await fixture.OpenAsync(refund: false);
+        var prepared = await fixture.OpenAsync();
         await using var context = prepared.Context;
         var expense = context.Bills.Recognition.Accounts["Expense"];
         var oldVersion = await context.Bills.ScalarAsync<Guid>($"SELECT Version FROM Accounting.Accounts WHERE Id='{expense}'");
@@ -163,7 +167,7 @@ public sealed class SupplierCreditCorrectionJournalTests(SupplierCreditJournalFi
     public async Task ExactReplacementLinesCannotNameADifferentCredit()
     {
         // GIVEN a real replacement and a disposable writer that records the wrong correction member identity.
-        var prepared = await fixture.OpenAsync(refund: false);
+        var prepared = await fixture.OpenAsync();
         await using var context = prepared.Context;
         var replacement = await context.CreditCommandAsync(prepared.Bill, "25", "2026-09-20");
         var input = await context.CorrectionCommandAsync("Credit", prepared.Credit, replacement);
