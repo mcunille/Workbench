@@ -107,7 +107,6 @@ internal static class GemReferenceTenantSchema
 
     private static void Procedure(MigrationBuilder migration, string name, string parameters, string body)
     {
-        // The service acquires both locks before reading/revalidating the effective catalog; SQL never commits its transaction.
         migration.Sql($"CREATE PROCEDURE Gemology.{name} {parameters} AS BEGIN SET NOCOUNT ON; {AuthorityAndLocks} {body} END;");
         migration.Sql($"GRANT EXECUTE ON Gemology.{name} TO workbench_web;");
         migration.Sql($"DENY EXECUTE ON Gemology.{name} TO workbench_worker,workbench_operator;");
@@ -163,8 +162,6 @@ internal static class GemReferenceTenantSchema
         INSERT @Sources SELECT s.[value],f.[key] FROM OPENJSON(@OverridesJson) f CROSS APPLY OPENJSON(f.[value],'$.sources') s;
         """;
 
-    // SQL equality pads trailing spaces even under BIN2. Structural keys and enum tokens therefore also require exact length.
-    // Effective classification, ordinary field-text normalization and FormKC duplicate identity remain the service's responsibility.
     private const string FieldAndSourceGuard = """
         IF EXISTS(SELECT 1 FROM @Fields WHERE
             (Name=N'materialKind' AND (Type<>1 OR DATALENGTH(Value)<>DATALENGTH(RTRIM(Value)) OR Value COLLATE Latin1_General_100_BIN2 NOT IN(N'mineral',N'mineraloid',N'organic',N'rockAggregate')))

@@ -72,7 +72,6 @@ public static class WorkerHost
                         configuration.GetValue("Worker:MaxItems", 100),
                         TimeSpan.FromSeconds(configuration.GetValue("Worker:MaxDurationSeconds", 45)),
                         lifetime.ApplicationStopping);
-                    // Only bounded counters and a fixed reason leave this process; never work identifiers or payloads.
                     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));
                     await EmitQueueStatusAsync(connection, lifetime.ApplicationStopping);
                 }

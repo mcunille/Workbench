@@ -16,7 +16,6 @@ internal static class GemReferenceCurationSchema
 
     internal static void Up(MigrationBuilder migration, string migrationId)
     {
-        // Like GEM-03, private command-owned storage is deliberately outside the tenant EF context.
         migration.Sql("""
             CREATE TABLE Gemology.Drafts(
                 Id uniqueidentifier NOT NULL PRIMARY KEY CHECK(Id<>'00000000-0000-0000-0000-000000000000'),
