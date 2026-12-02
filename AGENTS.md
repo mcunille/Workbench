@@ -7,6 +7,10 @@
 - **Cloud-native.** Reuse the existing Azure infrastructure and enforce tenant isolation from day one. Workbench must work with your computer off.
 - **AI-first.** Make Dot and Grok the primary way to use Workbench. Build the API around what the bots need to complete a workflow. Add a UI when a workflow calls for one.
 
+## Verification-driven development
+
+Build a small change, run the actual service, and use it through the same interface a caller uses. Verify the outcome with disposable data, fix what you find, and repeat the loop. For tenant-scoped changes, exercise the workflow as two tenants.
+
 ## The Algorithm
 
 Use these steps in order when designing, building, and reviewing changes.

@@ -1,0 +1,7 @@
+**
+!src/
+!src/Workbench.Api/
+!src/Workbench.Api/*.cs
+!src/Workbench.Api/Workbench.Api.csproj
+**/bin/
+**/obj/
