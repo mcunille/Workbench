@@ -15,7 +15,7 @@ internal sealed class WorkbenchAccount : IdentityUser<Guid>
     public bool Enabled { get; set; }
 }
 
-internal sealed class WorkbenchAccounts(DbContextOptions<WorkbenchAccounts> options)
+internal sealed class WorkbenchDbContext(DbContextOptions<WorkbenchDbContext> options)
     : IdentityUserContext<WorkbenchAccount, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
@@ -28,16 +28,53 @@ internal sealed class WorkbenchAccounts(DbContextOptions<WorkbenchAccounts> opti
         model.Entity<IdentityUserLogin<Guid>>().Property(login => login.ProviderKey).HasMaxLength(128);
         model.Entity<IdentityUserToken<Guid>>().Property(token => token.LoginProvider).HasMaxLength(128);
         model.Entity<IdentityUserToken<Guid>>().Property(token => token.Name).HasMaxLength(128);
+
+        model.Entity<SupplierRow>(supplier =>
+        {
+            supplier.ToTable("Suppliers", "dbo", table =>
+            {
+                table.HasCheckConstraint("CK_Suppliers_Name", "LEN([Name]) > 0");
+                table.HasCheckConstraint("CK_Suppliers_SocialLinks", "ISJSON([SocialLinks], ARRAY) = 1");
+            });
+            supplier.HasKey(row => new { row.TenantId, row.Id });
+            supplier.Property(row => row.Name).HasMaxLength(200).UseCollation("Latin1_General_100_BIN2");
+            supplier.Property(row => row.ContactName).HasMaxLength(200);
+            supplier.Property(row => row.Email).HasMaxLength(320);
+            supplier.Property(row => row.Phone).HasMaxLength(100);
+            supplier.Property(row => row.Address).HasMaxLength(2000);
+            supplier.Property(row => row.Website).HasMaxLength(2048);
+            supplier.Property(row => row.CreatedAtUtc).HasDefaultValueSql("SYSUTCDATETIME()", "DF_Suppliers_Created");
+            supplier.Property(row => row.UpdatedAtUtc).HasDefaultValueSql("SYSUTCDATETIME()", "DF_Suppliers_Updated");
+            supplier.HasIndex(row => new { row.TenantId, row.Name })
+                .IsUnique().HasFilter("[ArchivedAtUtc] IS NULL").HasDatabaseName("UX_Suppliers_ActiveName");
+        });
+    }
+
+    private sealed class SupplierRow
+    {
+        public Guid TenantId { get; set; }
+        public Guid Id { get; set; }
+        public required string Name { get; set; }
+        public string? ContactName { get; set; }
+        public string? Email { get; set; }
+        public string? Phone { get; set; }
+        public string? Address { get; set; }
+        public string? Notes { get; set; }
+        public string? Website { get; set; }
+        public required string SocialLinks { get; set; }
+        public DateTimeOffset CreatedAtUtc { get; set; }
+        public DateTimeOffset UpdatedAtUtc { get; set; }
+        public DateTimeOffset? ArchivedAtUtc { get; set; }
     }
 }
 
-internal sealed class WorkbenchAccountsFactory : IDesignTimeDbContextFactory<WorkbenchAccounts>
+internal sealed class WorkbenchDbContextFactory : IDesignTimeDbContextFactory<WorkbenchDbContext>
 {
-    public WorkbenchAccounts CreateDbContext(string[] args)
+    public WorkbenchDbContext CreateDbContext(string[] args)
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Workbench")
             ?? throw new InvalidOperationException("Set ConnectionStrings__Workbench to the database setup connection.");
-        return new WorkbenchAccounts(new DbContextOptionsBuilder<WorkbenchAccounts>().UseSqlServer(connection).Options);
+        return new WorkbenchDbContext(new DbContextOptionsBuilder<WorkbenchDbContext>().UseSqlServer(connection).Options);
     }
 }
 
@@ -76,7 +113,7 @@ internal static class AccountProvisioning
         }
 
         await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<WorkbenchAccounts>();
+        var db = scope.ServiceProvider.GetRequiredService<WorkbenchDbContext>();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<WorkbenchAccount>>();
         await using var transaction = await db.Database.BeginTransactionAsync();
         if (await users.Users.AnyAsync())

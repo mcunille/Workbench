@@ -11,7 +11,11 @@
 
 Build a small change, run the actual service, and use it through the same interface a caller uses. Verify the outcome with disposable data, fix what you find, and repeat the loop. For tenant-scoped changes, exercise the workflow as two tenants.
 
-Attach verification screenshots, GIFs, and videos to the pull request description.
+## Pull request descriptions
+
+- **WHAT** explains what the pull request achieves.
+- **WHY** explains why the change matters.
+- **VERIFICATION EVIDENCE** shows the change in use. Attach screenshots, GIFs, or videos directly to the pull request description and keep those files out of Git.
 
 ## The Algorithm
 

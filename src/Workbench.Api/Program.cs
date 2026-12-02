@@ -10,7 +10,7 @@ var connectionString = builder.Configuration.GetConnectionString("Workbench")
     ?? throw new InvalidOperationException("ConnectionStrings:Workbench is required.");
 
 builder.Services.AddSingleton(new SupplierStore(connectionString));
-builder.Services.AddDbContext<WorkbenchAccounts>(options => options.UseSqlServer(connectionString));
+builder.Services.AddDbContext<WorkbenchDbContext>(options => options.UseSqlServer(connectionString));
 builder.AddWorkbenchAuthentication(provisioning);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks().AddCheck<SupplierDatabaseHealth>("suppliers", tags: ["ready"]);
@@ -55,7 +55,7 @@ await app.RunAsync();
 
 namespace Workbench.Api
 {
-    internal sealed class SupplierDatabaseHealth(SupplierStore suppliers, WorkbenchAccounts accounts) : IHealthCheck
+    internal sealed class SupplierDatabaseHealth(SupplierStore suppliers, WorkbenchDbContext accounts) : IHealthCheck
     {
         public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken)
         {

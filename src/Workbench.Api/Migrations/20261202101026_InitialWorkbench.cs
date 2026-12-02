@@ -6,13 +6,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Workbench.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class CreateWorkbenchAccounts : Migration
+    public partial class InitialWorkbench : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.EnsureSchema(
                 name: "auth");
+
+            migrationBuilder.EnsureSchema(
+                name: "dbo");
 
             migrationBuilder.CreateTable(
                 name: "AspNetUsers",
@@ -55,6 +58,34 @@ namespace Workbench.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_DataProtectionKeys", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Suppliers",
+                schema: "dbo",
+                columns: table => new
+                {
+                    TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false, collation: "Latin1_General_100_BIN2"),
+                    ContactName = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    Email = table.Column<string>(type: "nvarchar(320)", maxLength: 320, nullable: true),
+                    Phone = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Address = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Website = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: true),
+                    SocialLinks = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    CreatedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false, defaultValueSql: "SYSUTCDATETIME()")
+                        .Annotation("Relational:DefaultConstraintName", "DF_Suppliers_Created"),
+                    UpdatedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false, defaultValueSql: "SYSUTCDATETIME()")
+                        .Annotation("Relational:DefaultConstraintName", "DF_Suppliers_Updated"),
+                    ArchivedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Suppliers", x => new { x.TenantId, x.Id });
+                    table.CheckConstraint("CK_Suppliers_Name", "LEN([Name]) > 0");
+                    table.CheckConstraint("CK_Suppliers_SocialLinks", "ISJSON([SocialLinks], ARRAY) = 1");
                 });
 
             migrationBuilder.CreateTable(
@@ -149,6 +180,14 @@ namespace Workbench.Api.Migrations
                 column: "NormalizedUserName",
                 unique: true,
                 filter: "[NormalizedUserName] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "UX_Suppliers_ActiveName",
+                schema: "dbo",
+                table: "Suppliers",
+                columns: new[] { "TenantId", "Name" },
+                unique: true,
+                filter: "[ArchivedAtUtc] IS NULL");
         }
 
         /// <inheritdoc />
@@ -169,6 +208,10 @@ namespace Workbench.Api.Migrations
             migrationBuilder.DropTable(
                 name: "DataProtectionKeys",
                 schema: "auth");
+
+            migrationBuilder.DropTable(
+                name: "Suppliers",
+                schema: "dbo");
 
             migrationBuilder.DropTable(
                 name: "AspNetUsers",

@@ -21,7 +21,7 @@ The supplier key is `(TenantId, Id)` so future purchase orders can reference the
 
 ## Run locally
 
-1. Set `ConnectionStrings__Workbench` to a setup connection for a disposable SQL Server 2022 database. Apply [the supplier schema](../db/001-suppliers.sql), then run `dotnet tool restore` and `dotnet ef database update --project src/Workbench.Api` to create the Identity tables.
+1. Set `ConnectionStrings__Workbench` to a setup connection for a disposable SQL Server 2022 database. Run `dotnet tool restore` and `dotnet ef database update --project src/Workbench.Api` to create the supplier and Identity tables.
 2. Set `Provisioning__TenantId` to a UUID and supply distinct `Provisioning__AdminPassword` and `Provisioning__AgentPassword` secrets of at least 16 characters. Run `dotnet run --project src/Workbench.Api -- --provision-accounts` once. Clear the provisioning secrets from the environment afterward.
 3. Set `ConnectionStrings__Workbench` to the runtime connection. With a disposable local database, set `ASPNETCORE_ENVIRONMENT=Development`, then run `dotnet run --project src/Workbench.Api -- --urls http://localhost:8080`. Check `/health/ready`, then open `http://localhost:8080/openapi/v1.json`.
 

@@ -17,7 +17,7 @@ internal static class WorkbenchAuthentication
         {
             options.Password.RequiredLength = 16;
         })
-            .AddEntityFrameworkStores<WorkbenchAccounts>()
+            .AddEntityFrameworkStores<WorkbenchDbContext>()
             .AddSignInManager<WorkbenchSignInManager>();
         builder.Services.AddAuthentication(IdentityConstants.BearerScheme);
         builder.Services.Configure<BearerTokenOptions>(IdentityConstants.BearerScheme, options =>
@@ -33,7 +33,7 @@ internal static class WorkbenchAuthentication
         if (!provisioning)
         {
             var protection = builder.Services.AddDataProtection().SetApplicationName("Workbench")
-                .PersistKeysToDbContext<WorkbenchAccounts>();
+                .PersistKeysToDbContext<WorkbenchDbContext>();
             ConfigureCertificate(protection, builder.Configuration.GetSection("DataProtection"), builder.Environment.IsDevelopment());
         }
     }
