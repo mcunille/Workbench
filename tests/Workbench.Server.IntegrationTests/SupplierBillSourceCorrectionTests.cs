@@ -7,14 +7,14 @@ using Xunit;
 namespace Workbench.Server.IntegrationTests;
 
 [Collection(SqlServerCollection.Name)]
-public sealed class SupplierBillSourceCorrectionTests(SupplierPaidBillFixture paidBill)
-    : IClassFixture<SupplierPaidBillFixture>
+public sealed class SupplierBillSourceCorrectionTests(SupplierEmbeddedBillFixture paidBill)
+    : IClassFixture<SupplierEmbeddedBillFixture>
 {
     [Fact]
     public async Task PaidBill300CorrectedTo280PreservesPaymentAndAdvance20()
     {
         // GIVEN a real reviewed invoice and its embedded three-hundred-dollar payment.
-        var prepared = await paidBill.OpenAsync(embedPayment: true);
+        var prepared = await paidBill.OpenAsync();
         await using var context = prepared.Context;
         var bill = prepared.Bill;
         var cash = await context.PaymentCashEvidenceAsync();
@@ -39,6 +39,7 @@ public sealed class SupplierBillSourceCorrectionTests(SupplierPaidBillFixture pa
         command["expectedPlanFingerprint"] = preview["planFingerprint"]!.DeepClone();
         var correction = await context.CorrectAsync("Bill", command);
         await SupplierCorrectionPreviewContractTests.AssertJournalLinesAsync(context, preview, correction);
+        await SupplierCorrectionPreviewContractTests.AssertGroupTimestampAsync(context, Guid.Parse(correction["groupId"]!.ToString()));
         // THEN the bank payment stays exact and only twenty remains available as an advance.
         Assert.Equal((0m, 20m, -300m), (await context.BalanceAsync(successor),
             await context.BalanceAsync(funding), await context.BankBalanceAsync()));
@@ -49,13 +50,39 @@ public sealed class SupplierBillSourceCorrectionTests(SupplierPaidBillFixture pa
         await SupplierCorrectionFixture.AssertAttributionAsync(context.Payments);
     }
 
+    [Fact]
+    public async Task BillCorrectionCannotReapplyFundsPostedAfterItsSelectedDate()
+    {
+        // GIVEN a reviewed successor bill and funding that posts after the correction date.
+        var prepared = await paidBill.OpenAsync();
+        await using var context = prepared.Context;
+        var latePayment = await context.Payments.CommandAsync("100", "2026-09-25");
+        await context.Payments.RecordAsync(latePayment);
+        var replacement = await context.BillReplacementAsync(prepared.Bill, "280");
+        var command = await context.CorrectionCommandAsync("Bill", prepared.Bill, replacement);
+        command["reapplications"]!.AsArray().Add(new JsonObject
+        {
+            ["fundingItemId"] = latePayment["paymentId"]!.DeepClone(),
+            ["debtItemId"] = replacement["post"]!["billId"]!.DeepClone(),
+            ["amount"] = "100"
+        });
+        // WHEN previewing THEN it rejects the whole group instead of moving the application to September 25.
+        var error = await Assert.ThrowsAsync<SqlException>(() => context.PreviewCorrectionAsync("Bill", command));
+        Assert.Equal(51004, error.Number);
+    }
+}
+
+[Collection(SqlServerCollection.Name)]
+public sealed class SupplierStandaloneBillCorrectionTests(SupplierStandaloneBillFixture paidBill)
+    : IClassFixture<SupplierStandaloneBillFixture>
+{
     [Theory]
     [InlineData("280", "100", "180")]
     [InlineData("340", "300", "40")]
     public async Task LaterStandaloneApplicationReleasesOnce(string replacementAmount, string applied, string remaining)
     {
         // GIVEN an invoice paid later through a standalone advance application.
-        var prepared = await paidBill.OpenAsync(embedPayment: false);
+        var prepared = await paidBill.OpenAsync();
         await using var context = prepared.Context;
         var bill = prepared.Bill;
         var funding = prepared.Advance;
@@ -79,26 +106,5 @@ public sealed class SupplierBillSourceCorrectionTests(SupplierPaidBillFixture pa
         Assert.Equal(-300m, await context.BankBalanceAsync());
         Assert.Equal(cash, await context.PaymentCashEvidenceAsync());
         await SupplierCorrectionFixture.AssertAttributionAsync(context.Payments);
-    }
-
-    [Fact]
-    public async Task BillCorrectionCannotReapplyFundsPostedAfterItsSelectedDate()
-    {
-        // GIVEN a reviewed successor bill and funding that posts after the correction date.
-        var prepared = await paidBill.OpenAsync(embedPayment: true);
-        await using var context = prepared.Context;
-        var latePayment = await context.Payments.CommandAsync("100", "2026-09-25");
-        await context.Payments.RecordAsync(latePayment);
-        var replacement = await context.BillReplacementAsync(prepared.Bill, "280");
-        var command = await context.CorrectionCommandAsync("Bill", prepared.Bill, replacement);
-        command["reapplications"]!.AsArray().Add(new JsonObject
-        {
-            ["fundingItemId"] = latePayment["paymentId"]!.DeepClone(),
-            ["debtItemId"] = replacement["post"]!["billId"]!.DeepClone(),
-            ["amount"] = "100"
-        });
-        // WHEN previewing THEN it rejects the whole group instead of moving the application to September 25.
-        var error = await Assert.ThrowsAsync<SqlException>(() => context.PreviewCorrectionAsync("Bill", command));
-        Assert.Equal(51004, error.Number);
     }
 }

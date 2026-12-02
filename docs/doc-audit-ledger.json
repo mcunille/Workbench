@@ -3,10 +3,10 @@
   "reviews": [
     {
       "path": "docs/specs/2026-08-31-base-application-architecture.md",
-      "reviewedAtUtc": "2026-10-19T07:39:10Z",
-      "reviewedRevision": "2a3e7d752d1a2a900515db4730551f357f5899f2",
+      "reviewedAtUtc": "2026-12-02T06:21:27Z",
+      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
       "outcome": "investigate",
-      "note": "Outstanding implementation evidence retains accepted module-dependency checks and OpenTelemetry exports. Source/tests/config search and Workbench.Server.csproj do not establish them; docs/ARCHITECTURE.md Observability and audit describes a closed-schema console logger. Resolve through implementation evidence or approved replacement before retirement. Destinations: architecture and operations/production-readiness.md. Incoming: architecture and specs index. Static audit; no hosted/runtime acceptance rerun."
+      "note": "Accepted module-dependency checks and hosted/self-hosted OpenTelemetry export remain unestablished. Source/project/workflow search and SafeTelemetryLoggerProvider plus TelemetryRedactionTests support fixed-schema logging, as described in docs/architecture-operations.md. Keep the acceptance gap visible until implementation evidence or an approved replacement exists. Incoming: Architecture, gem-reference architecture and specs index. No deployment or runtime acceptance rerun."
     },
     {
       "path": "docs/specs/2026-09-01-data-identity-tenancy.md",
@@ -23,13 +23,6 @@
       "note": "Separate accepted requirements for lot units and movements, component lineage and independent measurement/valuation remain unfinished. InventoryDatabaseTests.DatabaseEnforcesPhysicalHoldingAndNonblankName rejects Lot; architecture-collection-purchasing.md documents the implemented Individual boundary. Retain the spec as the future domain contract for its linked collection, gem-reference and acquisition designs. Historical GemInv inspection was not rerun."
     },
     {
-      "path": "docs/specs/2026-09-09-acquisition-context.md",
-      "reviewedAtUtc": "2026-09-28T06:55:50Z",
-      "reviewedRevision": "4140bc233b7502b84b29d08bfd165e4e31a870ff",
-      "outcome": "update",
-      "note": "Clarify that H10-H12 remain separate deliveries describes original H9 scope and link their implemented successor specs. Current owners docs/collection.md, docs/collection-export.md and docs/ARCHITECTURE.md; preserve partial dates, separate identity/link model, replay evidence and shared-context tradeoffs. Evidence: AcquisitionEndpoints.MapAcquisitions acquisition-link route, AcquisitionConcurrencyTests and ItemAcquisitionExportTests; H11/H12 specs link extension-boundary anchors. Correct living architecture export contradiction as noted in H7; do not rewrite historical contracts. Follow-up cleanup applied: original H9-only approval distinguished from implemented H10-H12 successors; current collection/export owners and beta transition linked."
-    },
-    {
       "path": "docs/specs/2026-09-09-refined-navigation.md",
       "reviewedAtUtc": "2026-09-28T06:55:50Z",
       "reviewedRevision": "4140bc233b7502b84b29d08bfd165e4e31a870ff",
@@ -38,24 +31,17 @@
     },
     {
       "path": "docs/specs/2026-09-11-h12-acquisition-export.md",
-      "reviewedAtUtc": "2026-10-02T06:43:26Z",
-      "reviewedRevision": "eb95f445d34ce342939015b0bdbce99c0b8a10be",
+      "reviewedAtUtc": "2026-12-02T06:21:27Z",
+      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
       "outcome": "investigate",
-      "note": "Uncoached collector trial is explicitly pending; no current participant evidence was inspected. Its linked docs/demos/h12/verification.md was deleted by b2eac07. ItemExportEndpoints emits CSV v2; ItemPackageSnapshot uses serializable snapshots; ItemAcquisitionExportTests asserts deduplicated documents and only selected identities. Resolve scenario acceptance before retirement. Proposed destinations: docs/collection.md Usability for export-comprehension acceptance, docs/collection-export.md for continued v1/v2 decoding and rationale against parallel producers, docs/ARCHITECTURE.md for no provider reads under SQL locks. Repair H7/H9/collection/architecture references. Current behavior section describes the pre-H12 v1 baseline, not current implementation."
+      "note": "Accepted scenario #73 and H12 still require the uncoached collector trial, including independent export comprehension. ItemAcquisitionExportTests and ItemPackageSnapshot establish automated relationships, document deduplication and serializable capture only. No participant evidence found in the checked sources. Preserve the trial in docs/collection.md when resolved and retain versioned decoding in docs/collection-export.md. Incoming: H9, collection and collection architecture."
     },
     {
       "path": "docs/specs/2026-09-11-purchase-orders-and-purchase-finances.md",
-      "reviewedAtUtc": "2026-10-09T06:03:33Z",
-      "reviewedRevision": "35adcd568a4c846b54d7cd996c8c0d575ed93b98",
+      "reviewedAtUtc": "2026-12-02T06:21:27Z",
+      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
       "outcome": "keep",
-      "note": "Separate proposed roadmap retains unfinished PO-08-19 lifecycle/fulfillment/exception/export outcomes, cross-currency/consolidated billing questions and integrated owner validation; docs/purchasing.md only owns current use and internal BK foundations do not complete the scenario. Update historical baseline/status to distinguish delivered increments; move appended PO-04 implementation details into docs/ARCHITECTURE.md and migration runbook after preservation. Referenced by specs index and PO-02/03/04/05/06. No whole-scenario acceptance inferred; updates not applied. Authorized follow-up cleanup applied: refreshed delivered-versus-proposed baseline, retained unfinished requirements and scenario acceptance, and moved PO-04 semantic no-op rationale to architecture; migration runbook retains clone reconciliation. Original reviewed revision remains the audit baseline."
-    },
-    {
-      "path": "docs/specs/2026-09-17-po-04-commitment-and-amendments.md",
-      "reviewedAtUtc": "2026-10-09T06:03:33Z",
-      "reviewedRevision": "35adcd568a4c846b54d7cd996c8c0d575ed93b98",
-      "outcome": "investigate",
-      "note": "Approved interface refinements explicitly leave final verification/finish evidence pending; latest spec commit 5aad676 is merged PO-04 but merge/status does not prove those gates. PurchaseOrderDatabaseTests describes immutable history, no-op and currency guards. Resolve revision-specific UI acceptance before retirement; then distill same-row identity, local-only amendment drafts and semantic content versus exact request identity into docs/ARCHITECTURE.md/docs/purchasing.md. Migration runbook owns retained clone procedure. Static audit; no fresh application evidence."
+      "note": "The proposed cross-workflow roadmap owns the integrated owner validation, unfinished fulfillment/returns and linked exports (PO-08 through PO-13), and proposed FX, allocation and consolidated billing (PO-15 through PO-17). docs/purchasing.md and the internal accounting foundations document narrower delivered capabilities. Keep the scenario for product planning with the maintained guide for current users. Incoming: PO-04 and specs index. No integrated owner validation rerun."
     },
     {
       "path": "docs/specs/2026-09-21-bk-01-accounting-foundation.md",
@@ -77,6 +63,13 @@
       "reviewedRevision": "2a3e7d752d1a2a900515db4730551f357f5899f2",
       "outcome": "keep",
       "note": "Distinct future handoff audience needs stable MCP-01-25 IDs, approved-decision versus implemented predecessors, conditional approval dependency and revision-specific parity acceptance. Parent proposal omits task sequence; combining would impair bounded handoffs. RequestActor remains human-only; no MCP registration found in scoped search. Incoming: parent, index, auction-market proposal. No story authorized/completed here; MCP-01/23/25 must reconcile newly delivered gem-reference workflows."
+    },
+    {
+      "path": "docs/specs/2026-10-12-auction-market-research.md",
+      "reviewedAtUtc": "2026-12-02T06:21:27Z",
+      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
+      "outcome": "keep",
+      "note": "Separate proposal owns tenant-private dated price and result observations, observable comparison rules, next-morning result capture and pilot milestones. No corresponding implementation located in scoped src/tests/scripts/workflow search. Supported source, pilot access, schedule and research authority remain design decisions distinct from the general MCP proposal. Incoming: specs index; no auction source or valuation validated."
     }
   ]
 }

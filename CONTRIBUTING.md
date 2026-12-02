@@ -34,7 +34,8 @@ The concurrent client stage uses one test worker while .NET formatting/build run
 DOM test deadlines from competing with additional client workers. Focused client runs retain
 the runner defaults. The gate uses two isolated server processes by default; adjust
 `-ServerPartitions` (2–4) and `-ServerConcurrency` (1–4) for available Docker resources.
-Hosted CI runs four cohorts across two four-CPU, 16 GiB server jobs, with two SQL workers per job.
+Hosted CI runs four cohorts across two four-CPU, 16 GiB server jobs, with two SQL workers per job,
+when the [verification scope](tests/ci-verification.md#verification-scope) requires the server suite.
 Complete classes stay in one cohort so their fixtures prepare history once. Each
 `server-evidence-*` artifact retains CPU counters, available memory, load and container usage
 under `ci-resources/samples.jsonl`. Compare actual pressure and wall time before changing concurrency.
@@ -42,8 +43,8 @@ Live browser tests use one worker; fully intercepted UI tests have their own bou
 server case must pass exactly once. See the
 [CI verification](tests/ci-verification.md) for artifact
 provenance and the aggregate CI check.
-The `Required verification gate` aggregate requires all named jobs to succeed, including setup,
-deployment and container smoke. Failed, cancelled, skipped or missing jobs cannot pass. Require
+The `Required verification gate` aggregate recomputes scope and requires all applicable jobs to
+succeed, including setup, deployment and container smoke. Require
 that aggregate in branch protection separately; the workflow does not configure protection.
 The second requires Docker and verifies a SQL-backed runtime image as non-root and read-only with no Node.js,
 source files, setup credential, operator credential, or migrator credential. If Docker is

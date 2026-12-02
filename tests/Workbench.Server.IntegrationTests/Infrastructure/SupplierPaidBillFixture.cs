@@ -5,19 +5,16 @@ using Xunit;
 
 namespace Workbench.Server.IntegrationTests.Infrastructure;
 
-public sealed class SupplierPaidBillFixture(SqlServerFixture server) : IAsyncLifetime
+public sealed class SupplierEmbeddedBillFixture(SqlServerFixture server) : SupplierPaidBillFixture(server, embedPayment: true);
+
+public sealed class SupplierStandaloneBillFixture(SqlServerFixture server) : SupplierPaidBillFixture(server, embedPayment: false);
+
+public abstract class SupplierPaidBillFixture(SqlServerFixture server, bool embedPayment) : IAsyncLifetime
 {
     private sealed record History(SqlServerFixture.SqlDatabaseTemplate Database, SupplierContextState State, Guid Bill, Guid Funding);
-    private History _paid = null!;
-    private History _standalone = null!;
+    private History _history = null!;
 
     public async Task InitializeAsync()
-    {
-        _paid = await PrepareAsync(embedPayment: true);
-        _standalone = await PrepareAsync(embedPayment: false);
-    }
-
-    private async Task<History> PrepareAsync(bool embedPayment)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         await using var context = await SupplierCreditTestContext.OpenAsync(server);
@@ -36,15 +33,14 @@ public sealed class SupplierPaidBillFixture(SqlServerFixture server) : IAsyncLif
         await context.Bills.Journal.Connection.CloseAsync();
         await context.Bills.AdminAsync($"DELETE FROM [Identity].Sessions; DROP USER [{principal.Replace("]", "]]", StringComparison.Ordinal)}];");
         var database = await server.CaptureTemplateAsync(context.Bills.Journal.Application.AdminConnectionString);
-        Console.WriteLine($"Prepared authentic bill and payment in {clock.Elapsed.TotalSeconds:F3}s; included in gate wall time.");
-        return new(database, state, bill, funding);
+        Console.WriteLine($"Prepared authentic bill and {(embedPayment ? "embedded" : "standalone")} payment in {clock.Elapsed.TotalSeconds:F3}s; included in gate wall time.");
+        _history = new(database, state, bill, funding);
     }
 
-    internal async Task<(SupplierCreditTestContext Context, Guid Bill, Guid Advance)> OpenAsync(bool embedPayment)
+    internal async Task<(SupplierCreditTestContext Context, Guid Bill, Guid Advance)> OpenAsync()
     {
-        var history = embedPayment ? _paid : _standalone;
-        var payments = await SupplierPaymentTestContext.RestoreAsync(await server.RestoreTemplateAsync(history.Database), history.State);
-        return (await SupplierCreditTestContext.RestoreAsync(payments), history.Bill, history.Funding);
+        var payments = await SupplierPaymentTestContext.RestoreAsync(await server.RestoreTemplateAsync(_history.Database), _history.State);
+        return (await SupplierCreditTestContext.RestoreAsync(payments), _history.Bill, _history.Funding);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

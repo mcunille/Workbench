@@ -155,6 +155,8 @@ public sealed class GemReferencePublicationService
             command.Parameters.AddWithValue("@AuditOnly", true);
             await command.ExecuteNonQueryAsync(deadline.Token);
         }
-        catch (Exception error) when (error is SqlException or OperationCanceledException) { }
+        catch (Exception error) when (error is SqlException or OperationCanceledException)
+        {
+        }
     }
 }

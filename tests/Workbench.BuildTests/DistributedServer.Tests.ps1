@@ -36,7 +36,14 @@ try {
     New-Item -ItemType Directory $source -Force | Out-Null
     $sourceGate = Join-Path $source 'gate.json'
     Write-Json @{ Version = 2; RunId = $sourceId; StageGroup = 'SourceRelease'; RequiredStages = $stages; Succeeded = $true; CheckoutRevision = $revision; SourceHash = $sourceHash } $sourceGate
-    Write-Json @($stages | ForEach-Object { @{ Stage = $_; State = 'Completed'; Succeeded = $true } }) (Join-Path $source 'stages.json')
+    $sourceStages = Join-Path $source 'stages.json'
+    $stageResults = @($stages | ForEach-Object { @{ Stage = $_; State = 'Completed'; Succeeded = $true } })
+    Write-Json $stageResults $sourceStages
+    Assert-SourceReleaseVerification $sourceGate $revision $sourceHash
+    Assert-Rejected { Assert-SourceReleaseVerification $sourceGate ('d' * 40) $sourceHash } 'source identity'
+    Write-Json @($stageResults | Where-Object Stage -ne 'browser') $sourceStages
+    Assert-Rejected { Assert-SourceReleaseVerification $sourceGate $revision $sourceHash } 'incomplete'
+    Write-Json $stageResults $sourceStages
     $roots = @(1..2 | ForEach-Object { Join-Path "$root/host-$_" ([guid]::NewGuid().ToString('N')) })
     $receipts = @()
     foreach ($hostIndex in 0, 1) {

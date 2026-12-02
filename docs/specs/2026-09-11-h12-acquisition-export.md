@@ -4,8 +4,8 @@
 
 Remaining implementation increment [H12 / #77](https://github.com/mcunille/Workbench/issues/77)
 of [scenario #73](https://github.com/mcunille/Workbench/issues/73). H9–H11 are merged through
-`052333a`. Their accepted contracts remain unchanged. This proposal completes the focused export
-design required by the [acquisition specification](2026-09-09-acquisition-context.md#h11-and-h12-extension-boundaries).
+`052333a`. This increment adds shared acquisition records and documents to portable exports.
+See the [collection identity contract](../ARCHITECTURE.md#collection-identity).
 
 Automated and narrated scenario evidence was recorded in `docs/demos/h12/verification.md`,
 retired with the demo directory in commit `b2eac07`; Git retains that dated record.

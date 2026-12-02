@@ -14,8 +14,9 @@ function Assert-Fails([scriptblock]$Action, [string]$Pattern) {
     throw "Expected failure: $Pattern"
 }
 # GIVEN all required CI jobs, including the Windows/Linux launcher contracts.
-$required = @('design-tooling-contracts', 'local-setup-contracts', 'deployment-contracts', 'verify', 'server-tests', 'container-smoke')
+$required = @('verification-scope', 'design-tooling-contracts', 'local-setup-contracts', 'deployment-contracts', 'verify', 'server-tests', 'container-smoke')
 $needs = @{}; foreach ($name in $required) { $needs[$name] = @{ result = 'success' } }
+$needs['verification-scope'].outputs = @{ scope = 'full' }
 # WHEN the aggregate checks successful results THEN it accepts every required job.
 Assert-RequiredCiJobs -Needs $needs
 foreach ($name in $required) {
@@ -31,10 +32,20 @@ foreach ($name in $required) {
     Assert-Fails { Assert-RequiredCiJobs -Needs $needs } 'Required CI job'
     $needs[$name] = $entry
 }
+$needs['verification-scope'].outputs.scope = 'source-release'
+$needs['server-tests'].result = 'skipped'
+Assert-RequiredCiJobs -Needs $needs -Scope source-release
+Assert-Fails { Assert-RequiredCiJobs -Needs $needs -Scope full } 'scope disagrees'
+foreach ($state in @('failure', 'cancelled', 'success')) {
+    $needs['server-tests'].result = $state
+    Assert-Fails { Assert-RequiredCiJobs -Needs $needs -Scope source-release } 'server-tests'
+}
+$needs.Remove('server-tests')
+Assert-Fails { Assert-RequiredCiJobs -Needs $needs -Scope source-release } 'server-tests'
 # GIVEN the workflow job graph WHEN the aggregate is scheduled THEN it runs even after dependency failure.
 $workflow = Get-Content (Join-Path $root '.github/workflows/ci.yml') -Raw
-if ($workflow -notmatch '(?s)required-gate:.*?if: \$\{\{ always\(\) \}\}.*?needs: \[design-tooling-contracts, local-setup-contracts, deployment-contracts, verify, server-tests, container-smoke\]' -or
-    $workflow -notmatch 'Assert-RequiredCiJobs -Needs') { throw 'Aggregate CI graph does not enforce the required jobs.' }
+if ($workflow -notmatch '(?s)required-gate:.*?if: \$\{\{ always\(\) \}\}.*?needs: \[verification-scope, design-tooling-contracts, local-setup-contracts, deployment-contracts, verify, server-tests, container-smoke\]' -or
+    $workflow -notmatch 'Assert-RequiredCiJobs -Needs .* -Scope \$scope') { throw 'Aggregate CI graph does not enforce the required jobs.' }
 $jobs = @()
 try {
     # GIVEN independent child processes WHEN one fails THEN others finish and failure propagates.
