@@ -152,7 +152,11 @@ contradictory typed source identity aborts the migration transaction with source
 diagnostics; correct the source through a reviewed procedure before retrying. When backfill adds
 financial evidence links, it marks recovery pending because SQL identity and digest metadata
 cannot establish that the bytes survived. Verify protected bytes offline before resuming writers
-or workers. Preserve removed or purged metadata and its recorded availability.
+or workers. If strict offline verification finds missing or corrupt protected files, keep writers
+and workers offline. Use [guarded SQL-authoritative recovery](online-backup-recovery.md#manual-recovery)
+on an isolated restore to review and explicitly accept unavailable-file dispositions against the
+current inventory fingerprint. Recovery preserves financial evidence links and the removed or
+purged lifecycle state.
 
 Disposable tests cover fresh creation, actual merged-base upgrade, preserved financial/replay bytes,
 invalid-source rollback and blocked Down. Recovery inventory includes links, deadlines, receipts,
