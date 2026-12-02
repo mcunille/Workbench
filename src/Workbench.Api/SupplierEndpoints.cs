@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 
@@ -53,7 +52,7 @@ internal static class SupplierEndpoints
 {
     public static void MapSuppliers(this WebApplication app)
     {
-        var suppliers = app.MapGroup("/api/suppliers").WithTags("Suppliers").RequireAuthorization(BotAuthentication.TenantPolicy)
+        var suppliers = app.MapGroup("/api/suppliers").WithTags("Suppliers").RequireAuthorization(WorkbenchAuthentication.TenantPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         suppliers.MapGet("", ListAsync).WithName("ListSuppliers")
@@ -70,18 +69,18 @@ internal static class SupplierEndpoints
             .WithSummary("Edit supplied fields. Omit fields to keep them. Use empty text or an empty link list to clear optional values.")
             .Produces<Supplier>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        suppliers.MapPost("/{id:guid}/archive", (Guid id, ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
-                => ChangeStatusAsync(id, true, user, store, ct))
+        suppliers.MapPost("/{id:guid}/archive", (Guid id, HttpContext http, SupplierStore store, CancellationToken ct)
+                => ChangeStatusAsync(id, true, http, store, ct))
             .WithName("ArchiveSupplier").WithSummary("Archive a supplier while retaining its ID and details.")
             .Produces<Supplier>().ProducesProblem(StatusCodes.Status404NotFound);
-        suppliers.MapPost("/{id:guid}/restore", (Guid id, ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
-                => ChangeStatusAsync(id, false, user, store, ct))
+        suppliers.MapPost("/{id:guid}/restore", (Guid id, HttpContext http, SupplierStore store, CancellationToken ct)
+                => ChangeStatusAsync(id, false, http, store, ct))
             .WithName("RestoreSupplier").WithSummary("Make an archived supplier active again.")
             .Produces<Supplier>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> ListAsync(string? search, string? status, int? offset, int? limit,
-        ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
+        HttpContext http, SupplierStore store, CancellationToken ct)
     {
         status ??= "active";
         if (status is not ("active" or "archived" or "all"))
@@ -98,13 +97,13 @@ internal static class SupplierEndpoints
             return Invalid("search", "Use at most 200 characters.");
         }
 
-        return Results.Ok(await store.ListAsync(Tenant(user), search, status, offset ?? 0, limit ?? 100, ct));
+        return Results.Ok(await store.ListAsync(WorkbenchAuthentication.TenantId(http), search, status, offset ?? 0, limit ?? 100, ct));
     }
 
-    private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal user, SupplierStore store, CancellationToken ct) =>
-        Found(await store.FindAsync(Tenant(user), id, ct));
+    private static async Task<IResult> GetAsync(Guid id, HttpContext http, SupplierStore store, CancellationToken ct) =>
+        Found(await store.FindAsync(WorkbenchAuthentication.TenantId(http), id, ct));
 
-    private static async Task<IResult> CreateAsync(SupplierInput input, ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
+    private static async Task<IResult> CreateAsync(SupplierInput input, HttpContext http, SupplierStore store, CancellationToken ct)
     {
         var errors = input.Validate(creating: true);
         if (errors.Count != 0)
@@ -114,7 +113,7 @@ internal static class SupplierEndpoints
 
         try
         {
-            var supplier = await store.CreateAsync(Tenant(user), input, ct);
+            var supplier = await store.CreateAsync(WorkbenchAuthentication.TenantId(http), input, ct);
             return Results.Created($"/api/suppliers/{supplier.Id}", supplier);
         }
         catch (SqlException ex) when (IsDuplicate(ex))
@@ -123,7 +122,7 @@ internal static class SupplierEndpoints
         }
     }
 
-    private static async Task<IResult> UpdateAsync(Guid id, SupplierInput input, ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
+    private static async Task<IResult> UpdateAsync(Guid id, SupplierInput input, HttpContext http, SupplierStore store, CancellationToken ct)
     {
         var errors = input.Validate(creating: false);
         if (errors.Count != 0)
@@ -133,7 +132,7 @@ internal static class SupplierEndpoints
 
         try
         {
-            return Found(await store.UpdateAsync(Tenant(user), id, input, ct));
+            return Found(await store.UpdateAsync(WorkbenchAuthentication.TenantId(http), id, input, ct));
         }
         catch (SqlException ex) when (IsDuplicate(ex))
         {
@@ -141,19 +140,17 @@ internal static class SupplierEndpoints
         }
     }
 
-    private static async Task<IResult> ChangeStatusAsync(Guid id, bool archive, ClaimsPrincipal user, SupplierStore store, CancellationToken ct)
+    private static async Task<IResult> ChangeStatusAsync(Guid id, bool archive, HttpContext http, SupplierStore store, CancellationToken ct)
     {
         try
         {
-            return Found(await store.SetArchivedAsync(Tenant(user), id, archive, ct));
+            return Found(await store.SetArchivedAsync(WorkbenchAuthentication.TenantId(http), id, archive, ct));
         }
         catch (SqlException ex) when (!archive && IsDuplicate(ex))
         {
             return NameConflict();
         }
     }
-
-    private static Guid Tenant(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(BotAuthentication.TenantClaim)!);
 
     private static bool IsDuplicate(SqlException ex) => ex.Number is 2601 or 2627;
 

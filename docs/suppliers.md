@@ -1,8 +1,8 @@
 # Suppliers
 
-Get the OpenAPI document from `/openapi/v1.json` on the running Workbench service. Each request under `/api/suppliers` uses an HTTPS bearer token for its configured tenant.
+Get the OpenAPI document from `/openapi/v1.json` on the running Workbench service. Each request under `/api/suppliers` uses an Identity bearer token.
 
-ASP.NET Core authenticates the bot and requires a tenant claim before the request reaches the supplier endpoints. The service derives the tenant from that authenticated identity and passes it to each database query to scope the rows.
+ASP.NET Core Identity signs in the `admin` and `agent` accounts using the same flow. Each has its own password and user ID. The API checks that the account is still enabled and loads its tenant from Azure SQL before executing a supplier query.
 
 | Request | Behavior |
 | --- | --- |
@@ -21,17 +21,14 @@ The supplier key is `(TenantId, Id)` so future purchase orders can reference the
 
 ## Run locally
 
-1. Apply [the initial schema](../db/001-suppliers.sql) to a disposable SQL Server 2022 database. Use a setup identity to create the schema. The API identity needs `SELECT`, `INSERT`, and `UPDATE` on `dbo.Suppliers`.
-2. Set `ConnectionStrings__Workbench` to the disposable database's connection string. For each bot, set `Bots__<name>__TenantId` and `Bots__<name>__TokenSha256`. Use the same tenant ID for bots that need shared access. Generate each bearer token as 32 random bytes encoded as 64 hex characters, then configure the SHA-256 hash of the token text. Give the raw token to its bot.
-3. Run `dotnet run --project src/Workbench.Api -- --urls http://localhost:8080`. Check `/health/ready`, then open `http://localhost:8080/openapi/v1.json`.
+1. Set `ConnectionStrings__Workbench` to a setup connection for a disposable SQL Server 2022 database. Apply [the supplier schema](../db/001-suppliers.sql), then run `dotnet tool restore` and `dotnet ef database update --project src/Workbench.Api` to create the Identity tables.
+2. Set `Provisioning__TenantId` to a UUID and supply distinct `Provisioning__AdminPassword` and `Provisioning__AgentPassword` secrets of at least 16 characters. Run `dotnet run --project src/Workbench.Api -- --provision-accounts` once. Clear the provisioning secrets from the environment afterward.
+3. Set `ConnectionStrings__Workbench` to the runtime connection. With a disposable local database, set `ASPNETCORE_ENVIRONMENT=Development`, then run `dotnet run --project src/Workbench.Api -- --urls http://localhost:8080`. Check `/health/ready`, then open `http://localhost:8080/openapi/v1.json`.
 
-For a local credential in PowerShell 7:
+## Sign in
 
-```powershell
-$supplierToken = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-$env:Bots__Local__TenantId = [guid]::NewGuid().ToString()
-$env:Bots__Local__TokenSha256 = [Convert]::ToHexString(
-    [Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($supplierToken)))
-```
+Send `POST /api/auth/login` with `{"email":"agent","password":"<agent password>"}`. Identity's login contract calls the username field `email`. The account names are `admin` and `agent`. Use `Authorization: Bearer <accessToken>` on supplier calls and send `{"refreshToken":"<refresh token>"}` to `POST /api/auth/refresh` when needed. Access tokens expire after 15 minutes and refresh tokens after one day. Both accounts can manage suppliers in their shared tenant.
 
-For Azure the existing service uses `ConnectionStrings__Workbench` with its managed identity. Use the [Azure runbook](operations/azure-deployment.md) for schema cutover and deployment.
+Provisioning is an operator command. The public auth surface is sign-in and refresh. To revoke the agent's access, set `Enabled = 0` and replace its `SecurityStamp` and `ConcurrencyStamp` in one setup-identity update to `auth.AspNetUsers`. The API checks account status and the security stamp on every protected request.
+
+For Azure, use the [Azure runbook](operations/azure-deployment.md) for schema cutover, runtime database grants, and the existing certificate binding.
