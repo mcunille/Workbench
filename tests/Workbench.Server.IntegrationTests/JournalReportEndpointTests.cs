@@ -200,7 +200,7 @@ public sealed class JournalReportEndpointTests(SqlServerFixture sqlServer)
         }
     }
 
-    private static async Task WaitForSqlStateAsync(Func<Task<bool>> condition)
+    internal static async Task WaitForSqlStateAsync(Func<Task<bool>> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         while (!timeout.IsCancellationRequested)

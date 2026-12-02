@@ -58,14 +58,16 @@ public abstract class SupplierScenarioFixture(SqlServerFixture sqlServer, params
             data["bill"] = (await context.Allocation.BillAsync("100")).ToString();
             return data;
         }
-        if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "embedded300" or "racePayment" or "raceEmbedded")
+        if (name is "payment100" or "application100" or "embedded100" or "embedded150" or "embedded300" or "racePayment" or "raceEmbedded" or "readback")
         {
             // These tests own correction, inverse or competing-command behavior. Their
             // prerequisite bills/payments remain real production commands, shared once.
-            var billAmount = name.StartsWith("race", StringComparison.Ordinal) ? "200" : name == "embedded300" ? "300" : name == "embedded150" ? "150" : "100";
+            var billAmount = name.StartsWith("race", StringComparison.Ordinal) ? "200" : name == "embedded300" ? "300" : name is "embedded150" or "readback" ? "150" : "100";
             var paymentAmount = name == "embedded300" ? "300" : "100";
             var bill = await context.Allocation.BillAsync(billAmount);
-            var payment = await context.CommandAsync(paymentAmount);
+            var payment = name == "readback"
+                ? await context.CommandAsync(paymentAmount, "2026-09-10")
+                : await context.CommandAsync(paymentAmount);
             if (name.StartsWith("embedded", StringComparison.Ordinal) || name == "raceEmbedded")
                 await context.AllocateAsync(payment, bill, paymentAmount);
             var posted = await context.RecordAsync(payment);
@@ -243,6 +245,8 @@ public sealed class SupplierParticipantScenarios(SqlServerFixture server) : Supp
 
 public sealed class SupplierReconciliationScenarios(SqlServerFixture server) : SupplierScenarioFixture(server,
     "mixed", "compensation", "equalLines", "sourcesFalse", "sourcesTrue");
+
+public sealed class AccountingReadbackScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "readback");
 
 public sealed class SupplierRecoveryScenarios(SqlServerFixture server) : SupplierScenarioFixture(server, "recovery");
 

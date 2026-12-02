@@ -108,13 +108,11 @@ The inventory recognition portion of BK-04 is Core for the intended gemstone pur
 | BK-11 / Release | As a bookkeeper, I want bank/cash/card reconciliation so that recorded payments match actual money movement and card debt. | Manual statement opening/closing balances and dated matching show outstanding items and zero unexplained difference; matching does not repost a payment; duplicates and reversal of matched payments require explicit resolution; retain statement evidence; reconcile card liabilities separately from bank balances. | BK-06–08, BK-09 readback, BK-10, BK-12, PO-07 payment recording |
 | BK-12 / Core for fees/cards, Release otherwise | As a bookkeeper, I want controlled non-supplier cash entries so that bank fees, transfers and card settlement do not become fictitious supplier payments. | Typed sources record bank fees, bank-to-bank transfers, card-liability settlements and approved owner funding/withdrawals with configured account mappings and evidence; both sides of a transfer post atomically; prevent duplicate settlement; never write AP/advance/supplier-credit controls through these commands; unsupported statement transactions remain unresolved and block reconciliation. | BK-01–03, BK-07 |
 
-BK-08 consumes the shared payment source contract designed with BK-06; it need not wait for the
-finished PO-07 UI. BK-09 is split: journal/trial-balance readback ships with BK-02, supplier controls
-with BK-06, and financial close acceptance after BK-08. BK-03 supplies the locking/closed-period
-foundation; the close action remains unavailable until BK-09's checklist, BK-10 cutover and BK-11
-bank/cash/card reconciliation are implemented. BK-10 and BK-11 depend on BK-09 readback, not its
-completed close action. These
-splits avoid a dependency cycle and make the foundation verifiable before payments ship.
+BK-08 consumes the shared payment source contract designed with BK-06 and can run before the
+finished PO-07 UI. BK-09 brings the BK-02 journal/trial balance and BK-06 supplier controls together
+in one [Core readback export](2026-12-01-bk-09-readback-and-close.md). BK-03 supplies the locking
+and closed-period foundation. The close action requires BK-09's checklist, BK-10 cutover and BK-11
+bank/cash/card reconciliation. BK-10 and BK-11 can proceed once BK-09 Core readback is available.
 
 ### Recommended delivery order
 

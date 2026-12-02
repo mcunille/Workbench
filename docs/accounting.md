@@ -93,6 +93,7 @@ Accounting readers and administrators can use these authenticated beta GET route
   and current correction relationships with their immutable reason and evidence digest.
 - `/api/beta/accounting/accounts/{id}/journal` lists an account's journal lines.
 - `/api/beta/accounting/trial-balance` reports exact debit/credit activity and debit-minus-credit balances.
+- `/api/beta/accounting/readback` downloads a single accounting snapshot as JSON.
 - `/api/beta/accounting/periods?from=YYYY-MM-01&through=YYYY-MM-01` reads up to 120 inclusive
   calendar months, including eligible months that are open but not materialized in storage.
 
@@ -101,9 +102,9 @@ posting-date and UTC recorded-time cutoffs; pagination preserves those cutoffs. 
 match for an event to appear. Trial-balance totals cover the entire filtered ledger, not just the page.
 An empty ledger has zero activity; it does not prove that a business has no opening balances.
 
-Each response is internally consistent. Recorded timestamps are not commit timestamps, so entries
-that were in flight can become visible between pages. These APIs are not frozen exports or reconciled
-financial statements. No report screen or financial write route is delivered with this foundation.
+Each paged response is internally consistent. Recorded timestamps are not commit timestamps, so
+entries that were in flight can become visible between pages. Use the readback download for a shared
+snapshot across reports. No report screen or financial write route is delivered with this foundation.
 An internal correction appends an exact reversal and optional replacement with one database-owned
 recorded time for all new components. A recorded-time cutoff therefore includes either the whole
 committed correction or none of it. Original entries and their timestamps remain unchanged; posting
@@ -122,6 +123,23 @@ after an October reversal of 300 and replacement of 280; through October the bal
 recorded-time cutoff before that correction still sees only the original 300. Correction does not
 mean that money was refunded. [Architecture](ARCHITECTURE.md#atomic-journal-foundation) owns the
 SQL transaction, replay and close-adapter constraints.
+
+### Accounting readback download
+
+Download `GET /api/beta/accounting/readback` with `AccountingReportsRead`. The optional inclusive
+`postingThrough` and UTC `recordedThrough` filters match the journal report filters. The private
+`accounting-readback.json` attachment contains a trial balance, chronological account journal,
+correction links and supplier reconciliation from one capture. Journal and source IDs and supplier
+movement/attribution IDs allow a reviewer to trace amounts without document bytes or source
+payloads. Trial-balance labels use the most recent included posting for each account. Incomplete
+supplier evidence remains visible even when debits and credits balance.
+
+Each export captures up to 10,000 rows per journal-line, supplier-group, movement, and attribution
+set. The budget applies at the recorded-time cutoff because validation can need related history.
+An oversized capture returns HTTP 422 before any download is sent. Save the attachment to retain
+the observed cutoffs and identities. A later request can include newly committed backdated
+activity. The export shows recorded activity and cannot certify opening balances or authorize a
+period close. [BK-09 design](specs/2026-12-01-bk-09-readback-and-close.md)
 
 ## Internal purchase recognition
 

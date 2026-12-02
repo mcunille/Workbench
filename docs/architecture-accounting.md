@@ -41,6 +41,12 @@ together. Recorded time is not commit order and paginated reads are not frozen e
 Whole-filter and trial-balance page totals aggregate in SQL using `decimal(38,4)`. The trial-balance
 page supplies at most 100 account parameters. Account-journal page totals use fixed-unit
 `BigInteger` sums because even a single page can exceed CLR decimal range.
+BK-09 readback captures the ledger and supplier proofs in the supplier report's existing
+SERIALIZABLE transaction under the shared tenant accounting lock. Both sections use the same
+captured journal sequence ceiling and resolved posting/recorded cutoffs. The export rejects
+oversized captures before materializing proofs, then releases SQL coordination before deriving
+totals and serializing the JSON attachment. [Readback download](accounting.md#accounting-readback-download)
+
 The conservative tenant lock shares configuration, posting and archive coordination across replicas.
 Narrowing it requires measured contention and an explicit lock-order design; an in-process mutex
 cannot replace it. Typed source commands check current authority before receipt replay, then validate

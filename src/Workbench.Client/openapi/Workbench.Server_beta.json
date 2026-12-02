@@ -6644,6 +6644,71 @@
         }
       }
     },
+    "/api/beta/accounting/readback": {
+      "get": {
+        "tags": [
+          "Accounting reports"
+        ],
+        "parameters": [
+          {
+            "name": "postingThrough",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordedThrough",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingReadback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/beta/accounting/periods": {
       "get": {
         "tags": [
@@ -7171,6 +7236,447 @@
           }
         },
         "additionalProperties": false
+      },
+      "AccountingReadback": {
+        "required": [
+          "postingThrough",
+          "recordedThrough",
+          "currency",
+          "scale",
+          "ledgerTotals",
+          "trialBalance",
+          "accountJournal",
+          "corrections",
+          "supplierReconciliation"
+        ],
+        "type": "object",
+        "properties": {
+          "postingThrough": {
+            "type": "string",
+            "format": "date"
+          },
+          "recordedThrough": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scale": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ledgerTotals": {
+            "$ref": "#/components/schemas/ReportTotals"
+          },
+          "trialBalance": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackAccount"
+            }
+          },
+          "accountJournal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackLine"
+            }
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackCorrection"
+            }
+          },
+          "supplierReconciliation": {
+            "$ref": "#/components/schemas/AccountingReadbackReconciliation"
+          }
+        }
+      },
+      "AccountingReadbackAccount": {
+        "required": [
+          "accountId",
+          "code",
+          "name",
+          "debitActivity",
+          "creditActivity",
+          "debitMinusCredit"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "debitActivity": {
+            "type": "string"
+          },
+          "creditActivity": {
+            "type": "string"
+          },
+          "debitMinusCredit": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingReadbackAttribution": {
+        "required": [
+          "id",
+          "movementId",
+          "journalId",
+          "journalOrdinal",
+          "accountId",
+          "accountVersion",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "journalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "journalOrdinal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountVersion": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingReadbackCorrection": {
+        "required": [
+          "id",
+          "originalJournalId",
+          "reversalJournalId",
+          "replacementJournalId",
+          "postingDate",
+          "recordedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalJournalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reversalJournalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replacementJournalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "recordedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountingReadbackItem": {
+        "required": [
+          "id",
+          "controlFamily",
+          "currency",
+          "supplierId",
+          "purchaseOrderId",
+          "billId",
+          "sourceKind",
+          "sourceId",
+          "sourceRevisionId",
+          "accountId",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "controlFamily": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "billId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "balance": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingReadbackLine": {
+        "required": [
+          "accountId",
+          "accountVersion",
+          "accountCode",
+          "accountName",
+          "accountPurpose",
+          "journalId",
+          "ordinal",
+          "sequence",
+          "sourceEventId",
+          "sourceKind",
+          "sourceId",
+          "sourceRevisionId",
+          "eventKind",
+          "postingDate",
+          "recordedAtUtc",
+          "debit",
+          "credit"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountVersion": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          },
+          "accountPurpose": {
+            "type": "string"
+          },
+          "journalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ordinal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sourceEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventKind": {
+            "type": "string"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "recordedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "debit": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingReadbackMovement": {
+        "required": [
+          "id",
+          "itemId",
+          "groupId",
+          "eventKind",
+          "sourceEventId",
+          "recognitionEventId",
+          "postingDate",
+          "recordedAtUtc",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventKind": {
+            "type": "string"
+          },
+          "sourceEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recognitionEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "postingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "recordedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "AccountingReadbackReconciliation": {
+        "required": [
+          "controls",
+          "items",
+          "movements",
+          "attributions",
+          "totals",
+          "isComplete",
+          "unresolvedTenantControlCount"
+        ],
+        "type": "object",
+        "properties": {
+          "controls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierControlBalance"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackItem"
+            }
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackMovement"
+            }
+          },
+          "attributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingReadbackAttribution"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SupplierReportTotals"
+          },
+          "isComplete": {
+            "type": "boolean"
+          },
+          "unresolvedTenantControlCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "AccountingRoleAssignmentRequest": {
         "required": [

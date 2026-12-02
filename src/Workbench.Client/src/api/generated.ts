@@ -6451,6 +6451,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/beta/accounting/readback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    postingThrough?: string;
+                    recordedThrough?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountingReadback"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/beta/accounting/periods": {
         parameters: {
             query?: never;
@@ -6613,6 +6678,135 @@ export interface components {
             retentionYears: null | number | string;
             retentionRationale: null | string;
             frameworkNotes: null | string;
+        };
+        AccountingReadback: {
+            /** Format: date */
+            postingThrough: string;
+            /** Format: date-time */
+            recordedThrough: string;
+            currency: null | string;
+            /** Format: int32 */
+            scale: number | string;
+            ledgerTotals: components["schemas"]["ReportTotals"];
+            trialBalance: components["schemas"]["AccountingReadbackAccount"][];
+            accountJournal: components["schemas"]["AccountingReadbackLine"][];
+            corrections: components["schemas"]["AccountingReadbackCorrection"][];
+            supplierReconciliation: components["schemas"]["AccountingReadbackReconciliation"];
+        };
+        AccountingReadbackAccount: {
+            /** Format: uuid */
+            accountId: string;
+            code: string;
+            name: string;
+            debitActivity: string;
+            creditActivity: string;
+            debitMinusCredit: string;
+        };
+        AccountingReadbackAttribution: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movementId: string;
+            /** Format: uuid */
+            journalId: string;
+            /** Format: int32 */
+            journalOrdinal: number | string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            accountVersion: string;
+            amount: string;
+        };
+        AccountingReadbackCorrection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            originalJournalId: string;
+            /** Format: uuid */
+            reversalJournalId: string;
+            /** Format: uuid */
+            replacementJournalId: null | string;
+            /** Format: date */
+            postingDate: string;
+            /** Format: date-time */
+            recordedAtUtc: string;
+        };
+        AccountingReadbackItem: {
+            /** Format: uuid */
+            id: string;
+            controlFamily: string;
+            currency: string;
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: uuid */
+            purchaseOrderId: string;
+            /** Format: uuid */
+            billId: null | string;
+            sourceKind: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            sourceRevisionId: string;
+            /** Format: uuid */
+            accountId: null | string;
+            balance: string;
+        };
+        AccountingReadbackLine: {
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            accountVersion: string;
+            accountCode: string;
+            accountName: string;
+            accountPurpose: string;
+            /** Format: uuid */
+            journalId: string;
+            /** Format: int32 */
+            ordinal: number | string;
+            /** Format: int64 */
+            sequence: number | string;
+            /** Format: uuid */
+            sourceEventId: string;
+            sourceKind: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            sourceRevisionId: string;
+            eventKind: string;
+            /** Format: date */
+            postingDate: string;
+            /** Format: date-time */
+            recordedAtUtc: string;
+            debit: string;
+            credit: string;
+        };
+        AccountingReadbackMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            groupId: string;
+            eventKind: string;
+            /** Format: uuid */
+            sourceEventId: string;
+            /** Format: uuid */
+            recognitionEventId: null | string;
+            /** Format: date */
+            postingDate: string;
+            /** Format: date-time */
+            recordedAtUtc: string;
+            amount: string;
+        };
+        AccountingReadbackReconciliation: {
+            controls: components["schemas"]["SupplierControlBalance"][];
+            items: components["schemas"]["AccountingReadbackItem"][];
+            movements: components["schemas"]["AccountingReadbackMovement"][];
+            attributions: components["schemas"]["AccountingReadbackAttribution"][];
+            totals: components["schemas"]["SupplierReportTotals"];
+            isComplete: boolean;
+            /** Format: int32 */
+            unresolvedTenantControlCount: number | string;
         };
         AccountingRoleAssignmentRequest: {
             /** Format: uuid */

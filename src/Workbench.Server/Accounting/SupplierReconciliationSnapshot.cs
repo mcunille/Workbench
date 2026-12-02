@@ -2,6 +2,7 @@
 using System.Data;
 using System.Globalization;
 using System.Numerics;
+using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ internal static partial class SupplierReconciliationQueries
     {
         internal SupplierReportFilters Filter { get; } = filter;
         internal int Scale { get; private set; } = 2;
+        internal string? Currency { get; private set; }
         internal List<SupplierOpenItem> Items { get; private set; } = [];
         internal Dictionary<Guid, SupplierFinancialGroup> Groups { get; private set; } = [];
         internal List<SupplierItemMovement> Movements { get; private set; } = [];
@@ -98,10 +100,27 @@ internal static partial class SupplierReconciliationQueries
             IndexFinancialSources();
         }
 
-        internal static async Task<Snapshot> Load(WorkbenchDbContext db, SupplierReportFilters f, CancellationToken ct)
+        private static IQueryable<SupplierFinancialGroup> CapturedGroups(WorkbenchDbContext db, SupplierReportFilters f) =>
+            db.SupplierFinancialGroups.AsNoTracking().Where(g => g.Sequence <= f.GroupCeiling && g.RecordedAtUtc <= f.RecordedThrough);
+
+        private static IQueryable<JournalEntry> CapturedJournals(WorkbenchDbContext db, SupplierReportFilters f) =>
+            db.JournalEntries.AsNoTracking().Where(j => j.Sequence <= f.JournalCeiling && j.RecordedAtUtc <= f.RecordedThrough);
+
+        internal static async Task<bool> FitsCaptureLimit(WorkbenchDbContext db, SupplierReportFilters f, int limit, CancellationToken ct)
+        {
+            var groups = CapturedGroups(db, f);
+            var journals = CapturedJournals(db, f);
+            return await groups.Take(limit + 1).CountAsync(ct) <= limit &&
+                await db.JournalLines.Where(l => journals.Any(j => j.Id == l.JournalId)).Take(limit + 1).CountAsync(ct) <= limit &&
+                await db.SupplierItemMovements.Where(m => groups.Any(g => g.Id == m.GroupId)).Take(limit + 1).CountAsync(ct) <= limit &&
+                await db.SupplierControlAttributions.Where(a => groups.Any(g => g.Id == a.GroupId)).Take(limit + 1).CountAsync(ct) <= limit;
+        }
+
+        internal static async Task<Snapshot> Load(WorkbenchDbContext db, SupplierReportFilters f, CancellationToken ct,
+            bool includeUnfrozenCurrency = false)
         {
             var result = new Snapshot(f, ct);
-            var groups = db.SupplierFinancialGroups.AsNoTracking().Where(g => g.Sequence <= f.GroupCeiling && g.RecordedAtUtc <= f.RecordedThrough);
+            var groups = CapturedGroups(db, f);
             result.Groups = await groups.ToDictionaryAsync(g => g.Id, ct);
             result.Items = await db.SupplierOpenItems.AsNoTracking().Where(i => i.RecordedAtUtc <= f.RecordedThrough &&
                 db.SupplierItemMovements.Any(m => m.ItemId == i.Id && groups.Any(g => g.Id == m.GroupId)))
@@ -123,7 +142,7 @@ internal static partial class SupplierReconciliationQueries
                 }).ToListAsync(ct);
             result.Movements = await db.SupplierItemMovements.AsNoTracking().Where(m => groups.Any(g => g.Id == m.GroupId)).ToListAsync(ct);
             result.Attributions = await db.SupplierControlAttributions.AsNoTracking().Where(a => groups.Any(g => g.Id == a.GroupId)).ToListAsync(ct);
-            var journals = db.JournalEntries.AsNoTracking().Where(j => j.Sequence <= f.JournalCeiling && j.RecordedAtUtc <= f.RecordedThrough);
+            var journals = CapturedJournals(db, f);
             result.Journals = await journals.ToDictionaryAsync(j => j.Id, ct);
             result.Sources = await db.JournalSourceEvents.AsNoTracking().Where(s => journals.Any(j => j.SourceEventId == s.Id))
                 .Select(s => new JournalSourceEvent
@@ -166,7 +185,17 @@ internal static partial class SupplierReconciliationQueries
                 """).ToListAsync(ct);
             result.RecognitionCorrections = await db.RecognitionEventCorrections.AsNoTracking()
                 .Where(c => groups.Any(g => g.SourceId == c.CorrectionGroupId)).ToListAsync(ct);
-            result.Scale = await db.JournalPolicyFreezes.Select(p => (int?)p.Scale).SingleOrDefaultAsync(ct) ?? 2;
+            var policy = await db.JournalPolicyFreezes.Select(p => new { p.Currency, p.Scale }).SingleOrDefaultAsync(ct);
+            result.Scale = policy?.Scale ?? 2;
+            result.Currency = policy?.Currency;
+            if (policy is null && includeUnfrozenCurrency)
+            {
+                var payload = await db.AccountingConfigurations.Select(row => row.Payload).SingleOrDefaultAsync(ct);
+                var configuration = payload is null ? null :
+                    JsonSerializer.Deserialize<AccountingConfiguration>(payload, AccountingEndpoints.JsonOptions);
+                result.Currency = configuration?.Policies.Currency;
+                result.Scale = configuration?.Policies.Scale ?? result.Scale;
+            }
             result.Controls = await db.Database.SqlQuery<ControlEvidence>($"""
                 SELECT i.Id ItemId,c.AccountId,c.AccountVersion,c.AccountPurpose
                 FROM Purchasing.SupplierOpenItems i CROSS APPLY Purchasing.SupplierItemControl({f.Tenant},i.Id) c

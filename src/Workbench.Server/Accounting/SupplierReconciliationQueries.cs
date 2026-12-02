@@ -28,6 +28,12 @@ internal static partial class SupplierReconciliationQueries
     {
         var filter = SupplierReportFilters.Parse(http, db.TenantContext.RequireTenantId(), route, protection);
         if (filter is null) return JournalReportEndpoints.InvalidFilter();
+        return await ReadSnapshot(db, filter, read, ct);
+    }
+
+    internal static async Task<IResult> ReadSnapshot(WorkbenchDbContext db, SupplierReportFilters filter,
+        Func<Snapshot, Task<IResult>> read, CancellationToken ct, int? captureLimit = null)
+    {
         try
         {
             Snapshot snapshot;
@@ -55,7 +61,9 @@ internal static partial class SupplierReconciliationQueries
                 if (filter.SupplierId.HasValue && !await db.Suppliers.AnyAsync(i => i.Id == filter.SupplierId, ct) ||
                     filter.PurchaseOrderId.HasValue && !await db.DraftOrders.AnyAsync(i => i.Id == filter.PurchaseOrderId, ct) ||
                     filter.BillId.HasValue && !await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Purchasing.SupplierReportBillIdentity({filter.Tenant},{filter.BillId.Value})").AnyAsync(ct)) return JournalReportEndpoints.Unavailable();
-                snapshot = await Snapshot.Load(db, filter, ct);
+                if (captureLimit.HasValue && !await Snapshot.FitsCaptureLimit(db, filter, captureLimit.Value, ct))
+                    return Results.Problem(statusCode: 422, title: "Accounting readback exceeds the capture limit.");
+                snapshot = await Snapshot.Load(db, filter, ct, includeUnfrozenCurrency: captureLimit.HasValue);
                 await tx.CommitAsync(ct);
             }
             ct.ThrowIfCancellationRequested();
@@ -148,7 +156,7 @@ internal static partial class SupplierReconciliationQueries
             }
             foreach (var item in SelectedItems)
             {
-                var control = Evidence(controlsByItem, item.Id).FirstOrDefault();
+                var control = ItemControl(item.Id);
                 var bucket = Get(control?.AccountId, item.Currency, item.Kind);
                 bucket.Subledger += Balance(item.Id);
                 foreach (var m in Evidence(MovementsByItem, item.Id).Where(Visible))
@@ -189,12 +197,13 @@ internal static partial class SupplierReconciliationQueries
                 if (!items.TryGetValue(effects.Key.ItemId, out var item) || !Filter.Matches(item)) continue;
                 var expected = Observe(effects).Aggregate(BigInteger.Zero, (n, m) => n + Units(m.Amount));
                 var actual = Observe(effects).SelectMany(m => Evidence(attributionsByMovement, m.Id)).Aggregate(BigInteger.Zero, (n, a) => n + Units(a.Amount));
-                if (expected != actual) Get(Evidence(controlsByItem, item.Id).FirstOrDefault()?.AccountId, item.Currency, item.Kind).Missing++;
+                if (expected != actual) Get(ItemControl(item.Id)?.AccountId, item.Currency, item.Kind).Missing++;
             }
             return Observe(buckets).Select(p => new SupplierControlBalance(p.Key.Account, p.Key.Currency, p.Key.Family,
                 Money(p.Value.Journal, Scale), Money(p.Value.Subledger, Scale), Money(p.Value.Journal - p.Value.Subledger, Scale),
                 p.Value.Missing, p.Value.Duplicate, p.Value.Invalid, p.Value.Journal == p.Value.Subledger && p.Value.Missing + p.Value.Duplicate + p.Value.Invalid == 0)).ToList();
         }
+        internal ControlEvidence? ItemControl(Guid itemId) => Evidence(controlsByItem, itemId).FirstOrDefault();
         private sealed class Bucket
         {
             internal BigInteger Journal, Subledger;
