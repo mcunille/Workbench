@@ -244,13 +244,28 @@ resource-limit experiment, not to the reverted snapshot probe or the subsequent 
 
 See [Contributing](../CONTRIBUTING.md) for required verification commands.
 
-The [SQL setup measurement record](../docs/specs/2026-09-24-test-sql-setup-results.md) maps the validation
-and antiforgery owners moved out of SQL lifecycles, lists the seven additional current-schema clone
-substitutions, and records their focused before/after measurements and regression probes.
+### September 2026 SQL setup and browser ownership measurements
 
-The [browser ownership measurement record](../docs/specs/2026-09-25-test-browser-ownership-results.md)
-maps responsive geometry to intercepted cases, identifies retained live retry/persistence/download
-journeys, and records the reduced label/encoding matrices, discovery changes and fault probes.
+Three focused SQL setup samples per revision on one Windows host measured these process times in seconds:
+
+| Cohort | Before median (range) | After median (range) |
+| --- | --- | --- |
+| Validation | 31.27 (27.12–32.34) | 2.42 (2.37–2.46) |
+| HTTP antiforgery | 25.93 (22.45–33.38) | 3.67 (3.30–4.02) |
+| Current-schema SQL | 99.56 (72.33–103.56) | 71.20 (68.34–77.64) |
+
+Eight validation and HTTP cases passed without network or a Docker socket. A fresh-bootstrap
+negative control failed with `DockerUnavailableException`. Clone isolation still verifies
+regenerated proof keys. The clone sample ranges overlap, and the cohorts do not measure
+whole-suite savings. [SQL setup record](https://github.com/mcunille/Workbench/blob/797b12dd44ad65c837d49c2b55750f3a52b56c5a/docs/specs/2026-09-24-test-sql-setup-results.md)
+
+Browser ownership moved from 111 live and 9 intercepted cases to 103 live and 17 intercepted
+cases. Intercepted responses own responsive geometry. Live journeys still cover committed-save
+retry, persistence across sessions and native downloads in both formats. The midpoint of two
+complete browser runs per revision fell from 199.59s to 186.07s on the same host, a 13.52s
+difference. These samples cannot predict CI timings. Removing a CSS minimum height caused no
+detected regression at four widths. A separate loading-offset probe failed at all four.
+[Browser ownership record](https://github.com/mcunille/Workbench/blob/797b12dd44ad65c837d49c2b55750f3a52b56c5a/docs/specs/2026-09-25-test-browser-ownership-results.md)
 
 ### September 2026 SQL case-budget measurement
 

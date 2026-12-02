@@ -11,14 +11,11 @@ internal credit, actual refund/repayment and complete source-correction commands
 journal, subledger and evidence-retention contracts. The internal implementation is described
 in [Accounting](../accounting.md#internal-supplier-credits-refunds-and-corrections). Production bookkeeping remains unavailable.
 
-[BK-07 durable financial evidence](2026-09-28-bk-07-durable-financial-evidence.md) implements
-atomic evidence holds, configured retention, authorized disposal, and paired recovery protection.
-The approved implementation includes capture, retention, disposal, UI, recovery and legacy backfill.
-Independent internal review, the latest local full gate and container smoke passed. The
-[2026-10-11 feedback checkpoint](../operations/evidence/2026-10-11-bk-07-feedback-verification.md)
-records current results and preview limits; remote verification of this delivery remains pending.
-The [2026-10-09 checkpoint](../operations/evidence/2026-10-09-bk-07-verification-checkpoint.md) retains the earlier failed results.
-Production bookkeeping remains unavailable; maintained invariants live in [Accounting](../accounting.md#durable-financial-evidence).
+[Accounting](../accounting.md#durable-financial-evidence) owns BK-07 evidence holds, retention,
+disposal and recovery. The [October 9 checkpoint](../operations/evidence/2026-10-09-bk-07-verification-checkpoint.md)
+records earlier gate failures. The [October 11 checkpoint](../operations/evidence/2026-10-11-bk-07-feedback-verification.md)
+records the local pass and preview limits. The [final PR CI run](https://github.com/mcunille/Workbench/actions/runs/39204192931)
+passed the required verification gate and hardened container smoke on `6595910`.
 
 [Auction market research and results history](2026-10-12-auction-market-research.md) proposes a
 tenant-owned library of auction lots, comparable observations and versioned assessments, with
@@ -30,12 +27,6 @@ Workbench catalog curated through a separate service-admin editor, with tenant a
 field-level overrides. The first release is a standalone reference; numerical type properties
 and collection-item links are later work. [GEM-10 acceptance](../gem-reference-acceptance.md)
 records the integrated release's verification and coverage limits.
-
-[GEM-02 shared reference persistence and reads](2026-10-01-gem-02-shared-reference.md)
-defines shared storage, attributed claims, bounded authenticated reads, and SQL permissions.
-Its shared foundation, pilot content, publishing, tenant overlays and browser screens are integrated
-in the accepted parent release. The scoped GEM-02 record retains its original verification and
-full-SQL deadline limitation; GEM-10 acceptance records the completed release checks.
 
 [MCP agent interface](2026-09-28-mcp-agent-interface.md) proposes full agent-eligible business
 workflow coverage through tenant-owned service principals with predefined role assignments.
@@ -76,7 +67,7 @@ entry or production bookkeeping activation are delivered by BK-06; BK-07 supplie
 | --- | --- |
 | Foundation | [Base architecture](2026-08-31-base-application-architecture.md), [data/identity/tenancy](2026-09-01-data-identity-tenancy.md). Current release-unit rationale lives in [Architecture](../ARCHITECTURE.md#application-structure), and generated-contract/error guidance in [API lifecycle](../api-lifecycle.md#generated-contracts-and-api-errors). |
 | Collection | [Collector journey and validation](../collection.md#collector-journey-and-validation), [inventory foundation](2026-09-06-inventory-domain-foundation.md), [collection design links](../collection.md#design-records) |
-| Purchasing | [Small-business purchase orders and purchase finances (proposed)](2026-09-11-purchase-orders-and-purchase-finances.md), [current purchase workflows](../purchasing.md), [technical constraints and rationale](../ARCHITECTURE.md#purchase-orders), [PO-04 commitment and amendments](2026-09-17-po-04-commitment-and-amendments.md) |
+| Purchasing | [Small-business purchase orders and purchase finances (proposed)](2026-09-11-purchase-orders-and-purchase-finances.md), [current purchase workflows](../purchasing.md), [technical constraints and rationale](../ARCHITECTURE.md#purchase-orders), [PO-04 delivery evidence](https://github.com/mcunille/Workbench/pull/126) |
 | Visual decisions | [Current UI guidance](../../DESIGN.md), [floating labels](../../DESIGN.md#text-input), [original navigation interactions](2026-09-09-refined-navigation.md), [current surface hierarchy](../../DESIGN.md#authenticated-navigation) |
 | Providers and recovery | [SQL-authoritative recovery policy](../operations/online-backup-recovery.md#sql-authoritative-recovery-policy). Provider rationale lives in [Architecture](../ARCHITECTURE.md#blob-storage); operational constraints and retained acceptance requirements live in the [provider runbook](../operations/blob-and-service-providers.md#retained-provider-acceptance-requirements). |
 | Deployment | [Azure deployment and acceptance criteria](../operations/azure-deployment.md), [security controls](../operations/azure-security-controls.md) |

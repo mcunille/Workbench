@@ -7,7 +7,7 @@ Parent: [PO-07 bookkeeping prerequisites](2026-09-20-po-07-deposits-and-payments
 Dependencies: [BK-04 recognition](../accounting-purchase-recognition.md),
 [BK-05 bills](../accounting.md#internal-supplier-bills),
 [BK-06 open items](2026-09-27-bk-06-supplier-open-items-and-allocations.md), and
-[BK-07 retention](2026-09-28-bk-07-durable-financial-evidence.md).
+[BK-07 retention](../accounting.md#durable-financial-evidence).
 Inspected baseline: main commit `20d3e28`; schema ends at
 `20261008010000_AddFinancialEvidenceRetention`.
 

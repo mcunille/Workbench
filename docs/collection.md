@@ -118,7 +118,6 @@ not a separate participant study, detailed observation log or fresh automated te
 | Search | [Search contract](architecture-collection-purchasing.md#collection-search), [private navigation](client-session-and-navigation.md) |
 | Edit, archive and restore | [Checked commands](architecture-collection-purchasing.md#collection-identity), [client recovery](client-editing-and-transport.md#editing-and-recovery) |
 | CSV and photographs package | [Export contract](collection-export.md), [package constraints](operations/blob-and-service-providers.md#collection-package-preparation) |
-| Acquisition context | [H9](specs/2026-09-09-acquisition-context.md) |
-| Shared acquisition relationships | [Acquisition identity and checked commands](ARCHITECTURE.md#collection-identity) |
+| Acquisition context and shared relationships | [Collection identity](ARCHITECTURE.md#collection-identity), [H9 delivery evidence](https://github.com/mcunille/Workbench/blob/13d055db9f6afcafc814cbcb0160979b0937f8e4/docs/demos/h9/verification.md) |
 | Acquisition documents | [Validation and source-byte policy](operations/blob-and-service-providers.md#acquisition-document-validation) |
 | Acquisition-aware exports | [H12](specs/2026-09-11-h12-acquisition-export.md) |
