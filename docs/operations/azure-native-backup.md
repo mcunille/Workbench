@@ -61,7 +61,7 @@ selected time, the correct source/container/policy IDs and configured protection
 outside Git. Do not change source replication or version-retention settings while configuring this
 separate policy. SQL retains its own seven-day Geo PITR policy; Blob backup does not back up SQL.
 
-Apply the [security controls](azure-security-controls.md) with this `backupVaultName` to add vault
+Apply the [security controls](https://github.com/mcunille/Workbench/blob/b70a53a0d81e7b3084f4f48b9ddedd59ce74425f/docs/operations/azure-security-controls.md) with this `backupVaultName` to add vault
 diagnostics, the backup alert route and deletion lock. Independently approve and apply the documented
 irreversible Locked immutability and AlwaysOn 14-day soft-delete changes only after reviewing the
 policy. Seven-day recovery-point retention and 14-day soft delete are different controls.
@@ -75,7 +75,7 @@ az rest --method get --url "${vaultUrl}/backupJobs?api-version=2025-07-01" --que
 Require terminal Completed for the matching operation and an available recovery point in the portal.
 Query `AddonAzureBackupJobs` in the configured workspace after ingestion; a successful creation or
 `CoreAzureBackup` row is insufficient. Record job IDs, times, retention and readback. See the
-[accepted installation evidence](deployment-verification.md#azure-acceptance-follow-up-2026-09-09-utc).
+[accepted installation evidence](https://github.com/mcunille/Workbench/blob/b70a53a0d81e7b3084f4f48b9ddedd59ce74425f/docs/operations/deployment-verification.md#azure-acceptance-follow-up-2026-09-09-utc).
 
 ## Recovery handoff
 
@@ -83,7 +83,7 @@ Choose the protected instance's **Restore** action and a retained recovery point
 account with no conflicting container names; approve that account, network and temporary permissions
 separately. Never target writable production storage for a drill. After the native restore completes,
 pair it with an isolated SQL PITR, apply restore guards/sanitation, then follow
-[manual reconciliation](online-backup-recovery.md): omit custom catalogs only when the native-restored
+[manual reconciliation](https://github.com/mcunille/Workbench/blob/b70a53a0d81e7b3084f4f48b9ddedd59ce74425f/docs/operations/online-backup-recovery.md): omit custom catalogs only when the native-restored
 bytes are already materialized. SQL owns the recovered references; log missing blobs and review
 orphan deletion through the recovery plan. Retain independent certificate/proof recovery material.
 Geographic storage redundancy alone does not prove customer-initiated cross-region restore support;
