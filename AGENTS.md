@@ -1,6 +1,6 @@
 # Workbench
 
-Make it exist first, you can make it good later. Start with the [purchase workflow](PRODUCT.md) and ship one usable path at a time.
+Make it exist first, you can make it good later. Ship one usable purchase workflow at a time.
 
 - Reuse the Azure service, SQL database, private receipt storage, and existing connections. Follow the [Azure runbook](docs/operations/azure-deployment.md) for deployment, recovery, or schema cutover. Get separate approval for production operations.
 - Treat the bot API as the primary interface. Derive tenant access from the authenticated caller on every purchase and receipt operation. Use a separate setup identity for schema changes.
