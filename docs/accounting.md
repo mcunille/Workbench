@@ -265,4 +265,4 @@ recovery window; old backups may retain disposed bytes until expiry.
 
 See [purchasing disposal](purchasing.md#keep-invoice-files-with-an-ordered-purchase),
 [recovery operations](operations/blob-and-service-providers.md#financial-evidence-retention), and
-the [BK-07 specification](specs/2026-09-28-bk-07-durable-financial-evidence.md).
+[legacy backfill and recovery](operations/database-migrations.md#financial-evidence-migration-and-recovery).

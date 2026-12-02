@@ -189,6 +189,7 @@ Do not begin another commitment to recover a lost response.
 Ordered purchases cannot be deleted or saved through draft editing. Choose **Create amendment**,
 edit the latest contents, and enter an **Amendment reason**. **Review amendment** shows current and
 proposed contents and the order date before **Record amendment** appends the next revision.
+Choose **Keep editing** to return to the unsaved draft with your changes intact.
 Currency is fixed after commitment; quantities and costs still follow the existing validation rules.
 Changing a confirmed charge also requires the explanatory charge notes used by draft corrections.
 Removing a line or reducing quantity records the amendment without claiming a cancellation or refund.
@@ -201,8 +202,10 @@ snapshots and quantities remain available even after directory changes or line r
 Amendments are local unsaved work until recorded. Validation and network failures keep input;
 uncertain writes retain their request for retry. A confirmed write followed by a failed read retries
 only the read. Competing changes require explicit comparison before resubmission. Earlier revisions
-are never overwritten. The [PO-04 design](specs/2026-09-17-po-04-commitment-and-amendments.md)
-defines the commitment, history and concurrency contracts.
+are never overwritten. The [purchase order architecture](ARCHITECTURE.md#purchase-orders)
+describes commitment, history and concurrency. [PO-04 delivery](https://github.com/mcunille/Workbench/pull/126)
+records the preview inspection. The [final CI run](https://github.com/mcunille/Workbench/actions/runs/35310878881)
+passed the required verification gate and hardened container smoke.
 
 ## Keep invoice files with an ordered purchase
 

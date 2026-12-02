@@ -23,13 +23,6 @@
       "note": "Separate accepted requirements for lot units and movements, component lineage and independent measurement/valuation remain unfinished. InventoryDatabaseTests.DatabaseEnforcesPhysicalHoldingAndNonblankName rejects Lot; architecture-collection-purchasing.md documents the implemented Individual boundary. Retain the spec as the future domain contract for its linked collection, gem-reference and acquisition designs. Historical GemInv inspection was not rerun."
     },
     {
-      "path": "docs/specs/2026-09-09-acquisition-context.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "distill-then-delete",
-      "note": "AcquisitionConcurrencyTests and docs/architecture-collection-purchasing.md Collection identity cover atomic link/creation replay, partial dates and archived contexts. Preserve the reason to separate the optional origin event from a purchase or universal item source FK, and preserve original-payload replay and uncertain edit reconciliation in that owner. Retarget collection, architecture and H12 links. H9 demo links were removed in b2eac07; cite frozen evidence or Git. Keep the broader participant trial in scenario #73/H12."
-    },
-    {
       "path": "docs/specs/2026-09-09-refined-navigation.md",
       "reviewedAtUtc": "2026-09-28T06:55:50Z",
       "reviewedRevision": "4140bc233b7502b84b29d08bfd165e4e31a870ff",
@@ -51,39 +44,11 @@
       "note": "The proposed cross-workflow roadmap owns the integrated owner validation, unfinished fulfillment/returns and linked exports (PO-08 through PO-13), and proposed FX, allocation and consolidated billing (PO-15 through PO-17). docs/purchasing.md and the internal accounting foundations document narrower delivered capabilities. Keep the scenario for product planning with the maintained guide for current users. Incoming: PO-04 and specs index. No integrated owner validation rerun."
     },
     {
-      "path": "docs/specs/2026-09-17-po-04-commitment-and-amendments.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "distill-then-delete",
-      "note": "PR #126 reports final preview checks and full verification; final head 0e73a4c passed required gate and hardened smoke (Actions 35310878881). purchase-order-commitment.spec.ts covers compact history and Keep editing. Preserve local-only amendments, same-row identity and decoded-content versus exact retry rationale in docs/purchasing.md and docs/architecture-collection-purchasing.md; keep preview reconciliation in the migration runbook. Replace purchasing, architecture and specs-index links."
-    },
-    {
       "path": "docs/specs/2026-09-21-bk-01-accounting-foundation.md",
       "reviewedAtUtc": "2026-10-19T07:39:10Z",
       "reviewedRevision": "2a3e7d752d1a2a900515db4730551f357f5899f2",
       "outcome": "update",
       "note": "Problem and outcome mislabels the pre-BK-01 baseline Current evidence: WorkbenchPermissions defines accounting permissions; Administration/AccountingRoleEndpoints.cs supplies assignment. Relabel baseline and link docs/accounting.md Access and ARCHITECTURE.md Accounting configuration. Distinguish original proposed retention from BK-07. AccountingRoleTests covers assignment and role-write denial; AccountingInput.Setup keeps availability false. Preserve portability/cutover, coverage and deferred role/calendar rules. Incoming: owners, PO-07, BK-02-04, index. Authorized follow-up cleanup labels the pre-BK-01 baseline and links current role/retention owners; original review revision retained."
-    },
-    {
-      "path": "docs/specs/2026-09-24-test-sql-setup-results.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "consolidate",
-      "note": "Dated #169 evidence for test maintainers. BetaApiContractTests and AuthTestApplicationIsolationTests substantiate the current boundary; tests/README.md owns current SQL fixture selection. Retain measured focused ranges, no-Docker negative control, regenerated clone proof-key coverage and host/overlap limits in the Coverage comparisons section with an immutable link to the full record. Replace the single tests/README.md backlink; no timing rerun."
-    },
-    {
-      "path": "docs/specs/2026-09-25-test-browser-ownership-results.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "consolidate",
-      "note": "Dated #170 evidence for test maintainers. Playwright config, purchase-order-layout.ui.spec.ts and exportMemory.test.ts support intercepted geometry and guarded export state; tests/README.md owns the live/intercepted split. Retain 111/9 to 103/17 discovery split, 13.52s sampled midpoint change and limits, stronger live retry/download ownership and the non-detected geometry probe with an immutable link to details. Replace the single tests/README.md backlink; no timing rerun."
-    },
-    {
-      "path": "docs/specs/2026-09-28-bk-07-durable-financial-evidence.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "distill-then-delete",
-      "note": "Final PR #215 head 6595910 passed required CI and hardened smoke (Actions 39204192931); preserve both dated checkpoints and their original scopes. docs/accounting.md and docs/operations/blob-and-service-providers.md own atomic holds, separate disposal authority and recovery. Preserve legacy backfill contradiction/byte-verification rationale in the migration runbook and retarget accounting, BK-08 and index links. Hosted recovery and production activation remain outside this evidence."
     },
     {
       "path": "docs/specs/2026-09-28-mcp-agent-interface.md",
@@ -98,13 +63,6 @@
       "reviewedRevision": "2a3e7d752d1a2a900515db4730551f357f5899f2",
       "outcome": "keep",
       "note": "Distinct future handoff audience needs stable MCP-01-25 IDs, approved-decision versus implemented predecessors, conditional approval dependency and revision-specific parity acceptance. Parent proposal omits task sequence; combining would impair bounded handoffs. RequestActor remains human-only; no MCP registration found in scoped search. Incoming: parent, index, auction-market proposal. No story authorized/completed here; MCP-01/23/25 must reconcile newly delivered gem-reference workflows."
-    },
-    {
-      "path": "docs/specs/2026-10-01-gem-02-shared-reference.md",
-      "reviewedAtUtc": "2026-12-02T06:21:27Z",
-      "reviewedRevision": "797b12dd44ad65c837d49c2b55750f3a52b56c5a",
-      "outcome": "distill-then-delete",
-      "note": "GEM-10 acceptance covers GEM-02 through GemReferenceReadTests, GemReferenceDatabaseTests and GemReferenceMigrationTests, plus the integrated full gate. Preserve per-field attribution, normalized active identity and coherent shared reads in docs/architecture-gem-reference.md, and link frozen GEM-02 evidence from docs/gem-reference-acceptance.md (29be9cf: 39 focused cases; full SQL deadline failure scoped to that revision). Replace the incoming specs-index link; integrated acceptance does not rewrite the old result."
     },
     {
       "path": "docs/specs/2026-10-12-auction-market-research.md",

@@ -75,6 +75,12 @@ first implementation was also challenged: assertions for later tenant/draft data
 three restore cases because a top-level SQL `FOR JSON` result was truncated by scalar reading.
 A scalar subquery now returns complete JSON, and all six restore/pilot acceptance cases pass.
 
+The original GEM-02 verification on `29be9cf` passed 39 focused cases. The full SQL gate
+remained incomplete after supplier-reconciliation deadlines, including a failure reproduced
+on its merged base. The integrated GEM-10 gate above covers the later release.
+See the [GEM-02 verification record](https://github.com/mcunille/Workbench/blob/797b12dd44ad65c837d49c2b55750f3a52b56c5a/docs/specs/2026-10-01-gem-02-shared-reference.md#implementation-evidence--2026-10-01)
+for the original scope and results.
+
 ## Coverage limits
 
 This is a four-mineral starting reference, not an exhaustive catalog. Structural cases such as

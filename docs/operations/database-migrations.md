@@ -149,8 +149,10 @@ Backfill authentic posted bill/payment/recognition evidence, including zero-valu
 sources, with indefinite protection. Draft/review-only records are excluded. Legacy descriptive
 recognition strings remain unresolved and cannot invent source mutation authority. Malformed or
 contradictory typed source identity aborts the migration transaction with source/owner/tenant
-diagnostics; correct the source through a reviewed procedure before retrying. Removed/purged
-metadata is preserved and surviving bytes require recovery verification; no document is reactivated.
+diagnostics; correct the source through a reviewed procedure before retrying. When backfill adds
+financial evidence links, it marks recovery pending because SQL identity and digest metadata
+cannot establish that the bytes survived. Verify protected bytes offline before resuming writers
+or workers. Preserve removed or purged metadata and its recorded availability.
 
 Disposable tests cover fresh creation, actual merged-base upgrade, preserved financial/replay bytes,
 invalid-source rollback and blocked Down. Recovery inventory includes links, deadlines, receipts,

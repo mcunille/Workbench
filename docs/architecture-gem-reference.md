@@ -5,15 +5,18 @@
 ## Shared gem reference foundation
 
 GEM-02 stores tenant-independent shared entries, aliases, field-linked source assertions,
-locality claims, and retirement metadata in `Gemology`. Stable IDs survive retirement;
-normalized identity keys prevent duplicate active shared entries. Mineral species is required,
+locality claims, and retirement metadata in `Gemology`. Normalized identity keys prevent duplicate
+active shared entries. Mineral species is required,
 while non-mineral materials can omit inapplicable taxonomy. The reusable content validator
-enforces safe source links, source coverage, and redirect validity for later seed/publish callers.
+enforces safe source links, source coverage, and redirect validity for seed and publish callers.
+Each assertion supports one field so overrides can replace values and their citations together.
+Retirement preserves the original ID and claims and can point to a replacement.
 
 Tenant-authenticated `/api/beta/gem-reference` GET routes provide bounded literal search and
-coherent attributed detail. Shared entities have no tenant ID. Runtime direct
-catalog writes are denied. GEM-04 installs the reviewed Diamond, Sapphire, Emerald, and Ruby
-pilot with nineteen field-level source assertions through a one-time data migration. The frozen
+read entry values and their source assertions coherently across concurrent publication. Shared
+entities have no tenant ID. Runtime direct catalog writes are denied. GEM-04 installs the reviewed
+Diamond, Sapphire, Emerald, and Ruby pilot with nineteen field-level source assertions through a
+one-time data migration. The frozen
 seed ships inside the migration assembly; deployments require no content download. Existing
 pilot IDs (including retired entries) retain their values and provenance. Conflicting active
 identities under other IDs reject the transaction. See the [installation procedure](operations/database-migrations.md#pilot-catalog-distribution-and-installation).

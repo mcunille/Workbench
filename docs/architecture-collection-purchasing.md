@@ -40,13 +40,14 @@ See the [export contract](collection-export.md) for package contents and browser
 
 ### Collection identity
 
-The [H9 acquisition context](specs/2026-09-09-acquisition-context.md) records an optional origin event
-with method, free-text source, partial acquired date, and collector-recorded provenance notes.
-Shared acquisitions let several individually recorded
-pieces share that context. `Inventory.Acquisitions` has a separate identity and rowversion;
-`Inventory.AcquisitionItems` uses tenant-qualified foreign keys and permits at most one current
-acquisition per item. `Inventory.AcquisitionCreationRecords` retains immutable creation replay
-evidence. All three tables use tenant RLS and deny direct runtime writes.
+An acquisition is an optional origin event with a method, free-text source, partial acquired date,
+and collector-recorded provenance notes. A separate identity lets several pieces describe the
+same event without duplicating their provenance or requiring a purchase or a universal item source
+foreign key. `Inventory.Acquisitions` has its own rowversion. `Inventory.AcquisitionItems` uses
+tenant-qualified foreign keys and permits at most one current acquisition per piece, leaving
+future receipt and allocation history independent. `Inventory.AcquisitionCreationRecords` retains the normalized original
+creation fields and item ID so retries can match the original request after the saved context
+has changed. All three tables use tenant RLS and deny direct runtime writes.
 The partial-date check uses explicit null branches so SQL's unknown comparison result cannot
 admit a month without a year or a day without a month.
 
@@ -67,9 +68,10 @@ Tenant-scoped, paginated acquisition discovery and membership reads support shar
 membership browsing excludes archived pieces unless explicitly requested. Archive and restore
 retain connections. Archived item details and acquisition views opened from them are read-only;
 an active linked item can still edit the shared context. Conflict recovery preserves private
-in-session drafts and requires explicit reconciliation. CSV v2 includes acquisition facts and partial
-date precision; ZIP v2 also includes current acquisition documents and scoped relationships, as
-described in [collection export](#collection-records-export).
+in-session drafts and requires explicit reconciliation. Acquisition edits use conditional writes;
+after a lost response, matching saved fields alone cannot identify which write succeeded. CSV v2
+includes acquisition facts and partial date precision. ZIP v2 also includes current acquisition
+documents and scoped relationships. See [collection export](#collection-records-export).
 
 Acquisition documents have tenant-qualified acquisition and immutable attachment/revision links.
 Restricted prepare/finalize commands enforce active linkage, versions, capacity and mutation replay
@@ -255,7 +257,7 @@ are ignored.
 Reject an unchanged amendment before advancing versions, revisions or receipts. This semantic
 comparison does not change the exact canonical fingerprint used for request retry identity.
 The unified beta purchase API serves drafts, ordered purchases and paged history. See the
-[PO-04 specification](specs/2026-09-17-po-04-commitment-and-amendments.md).
+[purchasing guide](purchasing.md#amend-an-ordered-purchase) for the amendment review workflow.
 
 PO-06 attaches private invoice files directly to ordered purchases. Purchasing-owned document
 metadata and operation evidence link to the existing immutable storage revisions; no synthetic
