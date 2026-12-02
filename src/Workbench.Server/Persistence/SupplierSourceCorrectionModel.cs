@@ -20,8 +20,6 @@ public partial class WorkbenchDbContext
         correction.HasKey(x => new { x.TenantId, x.Id });
         correction.HasQueryFilter(x => (Guid?)x.TenantId == TenantContext.TenantId);
         correction.HasIndex(x => new { x.TenantId, x.SourceKind, x.SourceId }).IsUnique();
-        // Successor intent is reserved before child creation. The source owner binds its
-        // actual row and immutable members before finalizing the shared financial receipt.
         correction.Property(x => x.SourceKind).HasMaxLength(32).IsUnicode(false);
         correction.Property(x => x.Currency).HasMaxLength(3).IsUnicode(false);
         correction.Property(x => x.Reason).HasMaxLength(2000);

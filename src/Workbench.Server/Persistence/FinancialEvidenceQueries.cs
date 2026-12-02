@@ -14,8 +14,6 @@ internal static class FinancialEvidenceQueries
     internal static async Task<FinancialEvidenceSetResponse?> ReadAsync(WorkbenchDbContext db, RequestActor actor,
         string ownerKind, Guid ownerId, Guid revisionId, CancellationToken ct)
     {
-        // Supplier detail has already released its monetary report snapshot transaction. Give
-        // live evidence its own boundary; journal detail reuses its existing transaction.
         await using var owned = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
         var connection = (SqlConnection)db.Database.GetDbConnection();
@@ -75,7 +73,6 @@ internal static class FinancialEvidenceQueries
     }
 }
 
-// SQL helpers are installed only by BK-07; merged source-query definitions remain unchanged.
 internal static class FinancialEvidenceReadSchema
 {
     internal static void Create(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder migration)

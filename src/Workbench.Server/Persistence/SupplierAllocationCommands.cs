@@ -3,8 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class SupplierAllocationCommands
 {
-    // A historical exception is backed by the immutable opening movement AND its
-    // actual journal line. No caller supplies account snapshots or account authority.
     internal const string ControlSql = """
         CREATE FUNCTION Purchasing.SupplierItemControl(@TenantId uniqueidentifier,@ItemId uniqueidentifier)
         RETURNS TABLE AS RETURN

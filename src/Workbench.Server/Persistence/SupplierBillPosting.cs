@@ -19,8 +19,6 @@ internal static class SupplierBillPosting
           CONSTRAINT FK_SupplierBillPostingEvents_Event FOREIGN KEY(TenantId,EventId) REFERENCES Purchasing.RecognitionSideEvents(TenantId,Id));
         """;
 
-    // A source adapter needs the output parameter without forwarding the nested kernel result set.
-    // Existing callers retain their default result-set behavior, including exact retries.
     internal const string KernelOutputSql = """
         DECLARE @Definition nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID(N'Purchasing.PostRecognition'));
         IF @Definition IS NULL OR CHARINDEX(N'@ResultJson nvarchar(max)=NULL OUTPUT',@Definition)=0

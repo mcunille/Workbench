@@ -7,7 +7,6 @@ internal static class FinancialEvidenceProcedures
 {
     internal static void Create(MigrationBuilder migration)
     {
-        // Frozen final definitions for this release; merged migrations remain unchanged.
         foreach (var procedure in new[]
         {
             "Administration.SanitizeRestore", "Operations.CompleteWork", "Operations.LockWork",

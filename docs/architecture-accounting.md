@@ -80,6 +80,8 @@ groups and receipts. Restricted `Purchasing.PostRecognition` and `Purchasing.Cor
 derive journals through the accounting kernel in the source transaction; neither has a runtime
 execute grant. There is no public financial write route or activated production source permission.
 Tenant-qualified links, RLS and direct-write denials protect the new evidence tables.
+Trusted source adapters derive capacity and eligibility from durable upstream records under the
+transaction-owned Accounting lock.
 
 Whole units carry Expense or Inventory classification. Receipt-first posting accrues cost; invoice-first
 posting records prepayment. Matching clears historical account mappings and posts reviewed differences.
@@ -112,6 +114,8 @@ permissions, exact totals and duplicate resolution. The posting adapter construc
 events from the stored reviewed revision in the same transaction; generic corrections cannot detach
 bill-owned financial evidence. Read procedures expose bounded history and live file availability.
 The same tenant accounting lock serializes bill commands with period closing and PO changes.
+The bill adapter consumes the recognition kernel's output parameter and suppresses its nested
+result set. Other callers keep the default result set, including on exact retries.
 
 The single additive migration installs no runtime mutation grants or production role assignments;
 `BookkeepingAvailable` remains false. Public bill entry, allocation and bill corrections are separate
@@ -135,6 +139,12 @@ advance journal line.
 
 Restricted commands enforce decimal(28,4), configured scale, one supplier/PO/currency, current
 authority before replay and historical capacity on both sides at every affected posting boundary.
+Shared normalization checks structure. Named commands and the append participant enforce source,
+version, authority and capacity. The append participant proves effects from immutable recognition,
+bill and journal evidence. Historical account exceptions require both the opening movement and its
+actual journal line. Payment recording and replacement preview share input and evidence-shape
+validation. The live attachment proof stays in `ValidateBillEvidence`. The payment branch uses
+the same append boundary as recognition and applications and relies on stored journal identities.
 The tenant Accounting exclusive transaction lock precedes ordered PO/source, item/application and
 document locks. Payment correction recomputes a bounded versioned plan/fingerprint under those locks,
 inverts embedded and standalone effects according to their exact source ownership, and optionally
@@ -187,9 +197,13 @@ settlement. Cash recording errors use linked original journal inverses. Bill and
 append recognition or credit successors without rewriting the cash movement.
 
 The shared Accounting lock covers the complete authorized correction and affected posting dates.
-Each correction has a finalized owner receipt, typed original and successor links, and exact journal
-membership. Report capture uses retained owners and the original account revisions to prove the
-four control families. Typed item and journal history preserve the captured cutoffs and ceilings.
+The command reserves successor intent before creating child records. The source owner binds the
+actual successor and its immutable members before finalizing the shared receipt. Each correction
+retains typed original and successor links and exact journal membership. Deployment metadata
+maps private recognition producers to their recorded posting permissions. Eligibility still
+comes from the underlying tenant evidence. Report capture uses retained owners and the original
+account revisions to prove the four control families. Typed item and journal history preserve
+the captured cutoffs and ceilings.
 See [credit and refund behavior](accounting.md#internal-supplier-credits-refunds-and-corrections).
 
 ### Durable financial evidence
@@ -201,13 +215,19 @@ legacy links are indefinite. Corrections inherit exact authenticated evidence wi
 missing bytes or changing original hashes. Free-text references do not invent ownership.
 
 Accounting coordination precedes the PO lock; stable attachment-before-revision acquisition
-serializes capture, removal and disposal. Cleanup takes no PO/accounting lock after its attachment
-lock. SQL guards protect preparation, completion, generic deletion and old-worker compatibility via
-effective `Held`, while independent holds remain separate. Explicit authorized disposal records all
-link membership and schedules seven-day grace; physical deletion revalidates it under the lock.
+serializes capture, removal and disposal. Cleanup runs inside the caller's transaction and holds
+attachment and revision locks through provider I/O. Workers also retain their work-item lease lock.
+Cleanup takes no PO or Accounting lock. SQL guards protect preparation, completion, generic
+deletion and old-worker compatibility via effective `Held`, while independent holds remain
+separate. An authorized disposal receipt permits only the exact recorded logical removal and
+freezes its identity and seven-day grace period. Ordinary PO removal uses its own eligibility
+rules. Physical deletion independently rechecks receipt authority,
+holds, and elapsed grace under the lock.
 
-Authorized readback separates retention from availability and reauthorizes every replay. Recovery
-fingerprints bind links, frozen policy, receipts, holds and removal state; protected removed/purged
+Authorized readback separates retention from availability and reauthorizes every replay. Journal
+detail reads evidence in its existing transaction. Supplier detail opens a separate evidence
+transaction after releasing its monetary snapshot. Recovery fingerprints bind links, frozen
+policy, receipts, holds and removal state. Protected removed and purged
 identities remain required content until disposal. SQL manifests drive strict recovery and online
 capture completeness. Missing bytes require explicit recovery disposition and cannot advance backup
 freshness. Backup-set expiry remains independent of authoritative financial retention.

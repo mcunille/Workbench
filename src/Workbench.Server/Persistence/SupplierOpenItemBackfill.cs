@@ -3,7 +3,6 @@ namespace Workbench.Server.Persistence;
 
 internal static class SupplierOpenItemBackfill
 {
-    // Runs inside the forward migration transaction. No source, journal or receipt bytes are changed.
     internal const string Sql = """
         DECLARE @Tenant uniqueidentifier,@Request uniqueidentifier,@Bill uniqueidentifier,@Lock int,@Resource nvarchar(255);
         DECLARE supplier_history CURSOR LOCAL FAST_FORWARD FOR
