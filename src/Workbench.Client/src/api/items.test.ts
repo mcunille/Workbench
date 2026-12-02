@@ -9,7 +9,6 @@ const request = {
 };
 describe('Inventory API', () => {
   it('sends only the checked archive token with antiforgery and preserves authoritative errors', async () => {
-    // GIVEN the generated archive endpoint and authoritative validation/conflict responses.
     const { archiveItem, ItemConflictError, updateItem } = await import(
       './items'
     );
@@ -36,7 +35,6 @@ describe('Inventory API', () => {
         HttpResponse.json({ code: 'item_archived' }, { status: 409 }),
       ),
     );
-    // WHEN archiving THEN the saved result, field errors and archived conflict are retained.
     expect(
       (await archiveItem('stone', { expectedVersion: 'AAAAAAAAAAA=' }))
         .archivedAtUtc,
@@ -59,7 +57,6 @@ describe('Inventory API', () => {
     ).rejects.toBeInstanceOf(ItemConflictError);
   });
   it('encodes literal search text and the page cursor independently', async () => {
-    // GIVEN literal punctuation that would be special in a query string.
     server.use(
       http.get('*/api/beta/items', ({ request }) => {
         const query = new URL(request.url).searchParams;
@@ -68,11 +65,9 @@ describe('Inventory API', () => {
         return HttpResponse.json({ items: [], nextCursor: null });
       }),
     );
-    // WHEN loading a search page THEN neither value is altered in transport.
     await getItems('opaque+/=', 'stone %_[]\\ &+#');
   });
   it('sends the draft and antiforgery token through the generated contract', async () => {
-    // GIVEN a valid antiforgery token and a saved response
     let received: unknown;
     let csrf: string | null = null;
     server.use(
@@ -94,13 +89,11 @@ describe('Inventory API', () => {
         );
       }),
     );
-    // WHEN creating an item THEN preserve the command and return the authoritative item
     expect((await createItem(request)).id).toBe('saved');
     expect(received).toEqual(request);
     expect(csrf).toBe('csrf-test');
   });
   it('preserves authoritative create field validation', async () => {
-    // GIVEN authoritative validation from the create endpoint.
     server.use(
       http.post('*/api/beta/items', () =>
         HttpResponse.json(
@@ -109,7 +102,6 @@ describe('Inventory API', () => {
         ),
       ),
     );
-    // WHEN creating an invalid item THEN field validation remains actionable.
     await expect(createItem(request)).rejects.toBeInstanceOf(
       ItemValidationError,
     );
@@ -117,7 +109,6 @@ describe('Inventory API', () => {
 });
 
 it('sends a checked update with antiforgery and preserves validation and conflict codes', async () => {
-  // GIVEN a checked command and authoritative responses.
   const { updateItem, ItemConflictError } = await import('./items');
   const body = {
     expectedVersion: 'AAAAAAAAAAA=',
@@ -143,7 +134,6 @@ it('sends a checked update with antiforgery and preserves validation and conflic
       );
     }),
   );
-  // WHEN saving THEN return server details and distinguish recoverable failures.
   expect(await updateItem('item', body)).toMatchObject({
     id: 'item',
     name: 'Edited',
@@ -159,7 +149,6 @@ it('sends a checked update with antiforgery and preserves validation and conflic
   );
 });
 it('encodes archived traversal and sends only a checked restore with antiforgery and actionable errors', async () => {
-  // GIVEN generated archive/restore contracts and authoritative server outcomes.
   const { getArchivedItems, restoreItem, ItemConflictError } =
     await import('./items');
   let status = 200;
@@ -191,7 +180,6 @@ it('encodes archived traversal and sends only a checked restore with antiforgery
       );
     }),
   );
-  // WHEN browsing and restoring THEN preserve literal values and the checked command.
   await getArchivedItems('opaque+/=', 'stone %_[]\\ &+#');
   expect(
     (await restoreItem('stone', { expectedVersion: 'AAAAAAAAAAA=' })).id,
