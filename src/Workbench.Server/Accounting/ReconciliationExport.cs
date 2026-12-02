@@ -53,7 +53,7 @@ internal static class ReconciliationExport
                     var balance = balances.GetValueOrDefault(line.AccountId);
                     balances[line.AccountId] = (balance.Debit + debit, balance.Credit + credit);
                     return new ReconciliationExportLine(line.Ordinal, line.AccountId, line.AccountVersion, line.AccountCode,
-                        line.AccountName, line.AccountPurpose, Money(debit, journal.Scale), Money(credit, journal.Scale));
+                        line.AccountName, line.AccountPurpose, EvidenceMoney(debit, journal.Scale), EvidenceMoney(credit, journal.Scale));
                 }).ToArray();
                 return new ReconciliationExportJournal(journal.Id, journal.Sequence, source.Id, source.SourceKind,
                     source.SourceId, source.SourceRevision, source.EventKind, journal.Currency, journal.Scale,
@@ -61,8 +61,8 @@ internal static class ReconciliationExport
             }).ToArray();
         var trialBalance = snapshot.Observe(snapshot.Observe(balances)
             .OrderBy(pair => pair.Key, snapshot.CancellationComparer<Guid>())).Select(pair =>
-            new ReconciliationExportAccount(pair.Key, Money(pair.Value.Debit, scale), Money(pair.Value.Credit, scale),
-                Money(pair.Value.Debit - pair.Value.Credit, scale))).ToArray();
+            new ReconciliationExportAccount(pair.Key, EvidenceMoney(pair.Value.Debit, scale), EvidenceMoney(pair.Value.Credit, scale),
+                EvidenceMoney(pair.Value.Debit - pair.Value.Credit, scale))).ToArray();
         var totals = snapshot.Observe(balances.Values).Aggregate((Debit: BigInteger.Zero, Credit: BigInteger.Zero),
             (total, account) => (total.Debit + account.Debit, total.Credit + account.Credit));
 
@@ -81,11 +81,11 @@ internal static class ReconciliationExport
             }).ToArray();
 
         var unresolvedLines = new List<(Guid JournalId, int Ordinal)>();
-        var controls = snapshot.Reconcile(unresolvedLines).OrderBy(row => row.AccountId).ThenBy(row => row.Currency, StringComparer.Ordinal)
+        var controls = snapshot.Reconcile(unresolvedLines, EvidenceMoney).OrderBy(row => row.AccountId).ThenBy(row => row.Currency, StringComparer.Ordinal)
             .ThenBy(row => row.ControlFamily, StringComparer.Ordinal).ToArray();
         var complete = snapshot.UnknownCount == 0 && controls.All(row => row.IsComplete);
         return new(1, snapshot.Filter.PostingThrough, snapshot.Filter.RecordedThrough!.Value, snapshot.Currency, scale,
-            new(Money(totals.Debit, scale), Money(totals.Credit, scale)), trialBalance, journals, corrections,
+            new(EvidenceMoney(totals.Debit, scale), EvidenceMoney(totals.Credit, scale)), trialBalance, journals, corrections,
             controls, complete, snapshot.UnknownCount, BuildSupplierEvidence(snapshot, visibleJournalIds, unresolvedLines));
     }
 
@@ -107,7 +107,7 @@ internal static class ReconciliationExport
             {
                 var group = snapshot.Groups[move.GroupId];
                 return new ReconciliationExportMovement(move.Id, move.ItemId, move.GroupId, group.Sequence, move.EventKind,
-                    move.SourceEventId, move.PostingDate, group.RecordedAtUtc, Money(Units(move.Amount), snapshot.Scale),
+                    move.SourceEventId, move.PostingDate, group.RecordedAtUtc, EvidenceMoney(Units(move.Amount), snapshot.Scale),
                     visibleItems.TryGetValue(move.ItemId, out var item) && snapshot.ValidMovement(move, item));
             }).ToArray();
         var movementIds = snapshot.Observe(movements).Select(move => move.Id).ToHashSet();
@@ -115,7 +115,7 @@ internal static class ReconciliationExport
             .Where(row => movementIds.Contains(row.MovementId) || journalIds.Contains(row.JournalId))
             .OrderBy(row => row.Id, snapshot.CancellationComparer<Guid>())).Select(row =>
                 new ReconciliationExportAttribution(row.Id, row.GroupId, row.MovementId, row.JournalId, row.Ordinal,
-                    row.AccountId, row.AccountVersion, Money(Units(row.Amount), snapshot.Scale))).ToArray();
+                    row.AccountId, row.AccountVersion, EvidenceMoney(Units(row.Amount), snapshot.Scale))).ToArray();
         var unresolved = snapshot.Observe(snapshot.Observe(unresolvedLines)
             .OrderBy(line => line.JournalId, snapshot.CancellationComparer<Guid>()).ThenBy(line => line.Ordinal))
             .Select(line => new ReconciliationExportLineReference(line.JournalId, line.Ordinal)).ToArray();

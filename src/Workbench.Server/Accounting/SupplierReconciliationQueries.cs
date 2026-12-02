@@ -79,12 +79,19 @@ internal static partial class SupplierReconciliationQueries
             BigInteger.Parse(parts.Length == 1 ? "0" : parts[1].PadRight(4, '0'), CultureInfo.InvariantCulture);
         return negative ? -units : units;
     }
-    internal static string Money(BigInteger units, int scale)
+    internal static string Money(BigInteger units, int scale) => FormatMoney(units, scale, preserveStoredPrecision: false);
+
+    internal static string EvidenceMoney(BigInteger units, int scale) => FormatMoney(units, scale, preserveStoredPrecision: true);
+
+    private static string FormatMoney(BigInteger units, int scale, bool preserveStoredPrecision)
     {
         var absolute = BigInteger.Abs(units); var fraction = (absolute % 10000).ToString("D4", CultureInfo.InvariantCulture);
         if (scale is < 0 or > 4)
             throw new InvalidOperationException("Unsupported currency scale.");
-        scale = Math.Max(scale, fraction.TrimEnd('0').Length);
+        var storedScale = fraction.TrimEnd('0').Length;
+        if (!preserveStoredPrecision && storedScale > scale)
+            throw new InvalidOperationException("Supplier evidence exceeds its currency scale.");
+        scale = Math.Max(scale, storedScale);
         return (units.Sign < 0 ? "-" : "") + (absolute / 10000).ToString(CultureInfo.InvariantCulture) + (scale == 0 ? "" : "." + fraction[..scale]);
     }
     internal static string Family(string kind) => kind.StartsWith("Supplier", StringComparison.Ordinal) ? kind[8..] : kind;
@@ -137,8 +144,10 @@ internal static partial class SupplierReconciliationQueries
                 Totals(ordered.Select(amount)), Totals(page.Select(amount)));
         }
 
-        internal List<SupplierControlBalance> Reconcile(List<(Guid JournalId, int Ordinal)>? unresolvedLines = null)
+        internal List<SupplierControlBalance> Reconcile(List<(Guid JournalId, int Ordinal)>? unresolvedLines = null,
+            Func<BigInteger, int, string>? formatMoney = null)
         {
+            formatMoney ??= Money;
             cancellation.ThrowIfCancellationRequested();
             UnknownCount = 0;
             var items = Observe(Items).ToDictionary(i => i.Id);
@@ -201,7 +210,7 @@ internal static partial class SupplierReconciliationQueries
                 if (expected != actual) Get(Evidence(controlsByItem, item.Id).FirstOrDefault()?.AccountId, item.Currency, item.Kind).Missing++;
             }
             return Observe(buckets).Select(p => new SupplierControlBalance(p.Key.Account, p.Key.Currency, p.Key.Family,
-                Money(p.Value.Journal, Scale), Money(p.Value.Subledger, Scale), Money(p.Value.Journal - p.Value.Subledger, Scale),
+                formatMoney(p.Value.Journal, Scale), formatMoney(p.Value.Subledger, Scale), formatMoney(p.Value.Journal - p.Value.Subledger, Scale),
                 p.Value.Missing, p.Value.Duplicate, p.Value.Invalid, p.Value.Journal == p.Value.Subledger && p.Value.Missing + p.Value.Duplicate + p.Value.Invalid == 0)).ToList();
         }
         private sealed class Bucket

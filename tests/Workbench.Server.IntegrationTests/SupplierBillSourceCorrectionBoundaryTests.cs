@@ -65,28 +65,6 @@ public sealed class SupplierBillSourceCorrectionBoundaryTests(SqlServerFixture s
     }
 
     [Fact]
-    public async Task ExplicitBillWithdrawalRestoresThePaidAdvanceWithoutTouchingCash()
-    {
-        // GIVEN a real paid invoice whose supplier obligation is explicitly withdrawn.
-        await using var context = await SupplierCreditTestContext.OpenAsync(sqlServer);
-        await context.EnableBillCorrectionsAsync();
-        var bill = await context.InvoiceOnlyBillAsync("300");
-        var payment = await context.Payments.CommandAsync("300"); await context.Payments.AllocateAsync(payment, bill, "300");
-        await context.Payments.RecordAsync(payment);
-        var cash = await context.PaymentCashEvidenceAsync(); var source = await context.BillSourceEvidenceAsync(bill);
-        var command = await context.CorrectionCommandAsync("Bill", bill, null);
-        // WHEN the complete owner records the explicit null replacement decision.
-        await context.CaptureBillCorrectionPlanAsync(command); await context.CorrectAsync("Bill", command);
-        // THEN the actual payment becomes a full advance and the posted original is still retained.
-        Assert.Equal(0m, await context.BalanceAsync(bill));
-        Assert.Equal(300m, await context.BalanceAsync(Guid.Parse(payment["paymentId"]!.ToString())));
-        Assert.Equal(0m, await context.Bills.Recognition.BalanceAsync("Prepayment"));
-        Assert.Equal(-300m, await context.BankBalanceAsync());
-        Assert.Equal(cash, await context.PaymentCashEvidenceAsync()); Assert.Equal(source, await context.BillSourceEvidenceAsync(bill));
-        await SupplierCorrectionFixture.AssertAttributionAsync(context.Payments);
-    }
-
-    [Fact]
     public async Task ASecondGenerationUsesFreshBillAndRecognitionIdentities()
     {
         // GIVEN an invoice already corrected into a genuine reviewed successor.

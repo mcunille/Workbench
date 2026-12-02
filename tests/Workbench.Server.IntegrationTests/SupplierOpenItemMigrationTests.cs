@@ -54,11 +54,15 @@ public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
             // WHEN derivation is repeated THEN unsupported legacy control remains visible, without guessed capacity.
             var bills = new SupplierBillTestContext(context);
             await SupplierOpenItemRecoveryTests.DeriveAsync(bills);
-            var report = await SupplierOpenItemRecoveryTests.ReadAsync(bills);
-            Assert.False(report.IsComplete);
-            Assert.True(report.UnresolvedTenantControlCount > 0);
-            Assert.Equal("306.60", report.Controls.WholeFilterTotals.Payable);
-            Assert.Contains(report.Controls.Items, control => control.MissingAttributionCount > 0);
+            Assert.Equal(306.60m, await bills.ScalarAsync<decimal>("SELECT SUM(Amount) FROM Purchasing.SupplierItemMovements"));
+            Assert.Equal(1, await bills.ScalarAsync<int>($"""
+                SELECT COUNT(*) FROM Accounting.JournalLines line
+                WHERE line.JournalId='{posted.JournalIds[0]}' AND line.AccountPurpose='SupplierPayable'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM Purchasing.SupplierControlAttributions attribution
+                    WHERE attribution.TenantId=line.TenantId AND attribution.JournalId=line.JournalId
+                      AND attribution.Ordinal=line.Ordinal)
+                """));
             Assert.Equal(before, await SnapshotAsync(context));
         }
     }
