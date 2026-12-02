@@ -79,7 +79,7 @@ The shared checklist for both modes: the authoring gate rejects a new test that
 matches one, and audits hunt for existing tests that do.
 
 - assertion-free coverage probes;
-- self-comparisons and identity copiers;
+- [tautologies](#tautology-check);
 - copied fixtures, inventories, manifests, or export lists;
 - exact source, import, or string greps;
 - private predicate or call-shape tests duplicated at real boundaries;
@@ -87,7 +87,6 @@ matches one, and audits hunt for existing tests that do.
 - provider-local replays of shared helpers;
 - tests whose only purpose is preserving test-only exports, globals, or wrappers;
 - dead production code whose only callers are tests;
-- expected values produced by the helper or renderer under test;
 - mocks that implement the asserted behavior, or one identical mock standing in
   for different APIs;
 - fixtures that supply the receipt, admission, or callback ordering the owner
@@ -98,6 +97,23 @@ matches one, and audits hunt for existing tests that do.
   different guard or a rejection the production path never reaches;
 - names or fixtures that promise more than the input exercises, such as a
   "retires the window" test asserting the window was not cleared.
+
+### Tautology check
+
+For each assertion, trace where the expected result comes from and compare it
+with the production path that supplies the actual result. A tautological
+assertion derives its expectation from the same result, runs the same logic
+again, or copies the production algorithm without an independent contract.
+For example, a test that copies the production rounding formula to compute its
+expected total can reproduce the same bug. An independently specified total
+for a boundary input can catch it. Shared setup is fine when the expectation
+comes from an independent contract.
+
+Reject tautological assertions during authoring. In an audit or campaign,
+mark a test for deletion when all its assertions are tautological and it
+provides no independent proof. Delete it when edits are authorized. If the
+test also checks an independent contract, remove the tautological assertions
+and keep the independent coverage.
 
 ## Value bar
 
@@ -148,6 +164,7 @@ Record every field below before editing. A missing field means the candidate is
 not ready for deletion:
 
 - exact test name and location;
+- for a tautology, how the test derives its expectation from the production logic;
 - what failure it can actually detect;
 - non-test callers of the covered production or support seam;
 - stronger remaining owner-boundary proof, or why no proof is needed;
