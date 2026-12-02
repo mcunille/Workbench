@@ -16,7 +16,7 @@ az containerapp revision copy --resource-group $group --name $app --from-revisio
 az containerapp revision list --resource-group $group --name $app --output table
 ```
 
-4. Verify the candidate on an authorized route. Check readiness, TLS, SQL and Blob access under the web identity, and the purchase and tenant checks. Use a compatible schema or isolated target for candidate verification.
+4. Verify the candidate on an authorized route. Check readiness, TLS, and SQL access under the web identity. Run the [supplier release gate](#supplier-release-gate) on a disposable target. For releases that expose purchases and receipts, also verify the purchase workflow and Blob access under the web identity.
 5. After approval, route traffic to the verified revision and read it back.
 
 ```powershell
@@ -34,8 +34,21 @@ Use the same traffic command for a rollback when the old revision is compatible 
 
 ## Replace the old schema
 
-The schema reset is a separate production cutover. Prepare the new schema and access grants on a disposable database, validate the purchase flow and tenant isolation, and obtain approval for downtime and destructive SQL. With the writers frozen, worker paused, and paired restore verified, apply the approved schema using setup authority and verify the managed identity's runtime permissions. Bring the new web revision online, run the purchase and tenant checks, and verify continued SQL and Blob protection.
+The schema reset is a separate production cutover. Prepare the new schema and access grants on a disposable database and run the release checks above. Obtain approval for downtime and destructive SQL. With the writers frozen, worker paused, and paired restore verified, apply the approved schema using setup authority and verify the managed identity's runtime permissions. Before switching traffic, confirm readiness and sign-in on the candidate revision and verify continued SQL and Blob protection.
 
-For the supplier release, generate the SQL for the supplier and Identity tables with `dotnet ef migrations script --idempotent --project src/Workbench.Api`. Review the script and apply it using a setup identity. For `sqlcmd`, use `-I -b` to enable quoted identifiers and stop on errors. Provision `admin` and `agent` using the [account setup instructions](../suppliers.md#run-locally) on an authorized host.
+From the repository root, restore the local EF tool and API dependencies before generating the SQL for the supplier and Identity tables. The design-time context requires a connection string. Script generation can use a placeholder for a local database and needs no real credentials.
+
+```powershell
+dotnet tool restore
+dotnet restore src/Workbench.Api
+$env:ConnectionStrings__Workbench = 'Server=localhost;Database=WorkbenchDesign;Integrated Security=true'
+dotnet ef migrations script --idempotent --project src/Workbench.Api --output workbench-migration.sql
+```
+
+Review the generated script and apply it using a setup identity. For `sqlcmd`, use `-I -b` to enable quoted identifiers and stop on errors. Provision `admin` and `agent` using the [account setup instructions](../suppliers.md#run-locally) on an authorized host.
 
 Grant the app identity `SELECT`, `INSERT`, and `UPDATE` on `dbo.Suppliers`, `SELECT` on the `auth` schema, `UPDATE` on `auth.AspNetUsers` for Identity sign-in and lockout, and `INSERT` on `auth.DataProtectionKeys` for key rotation. The web service uses the existing `DataProtection__CertificatePath`, format, password-file, and previous certificate settings. Preserve the certificate material with the database backups so replicas can read the same protected key ring.
+
+## Supplier release gate
+
+Use a disposable database and the candidate image with runtime permissions. Confirm that both accounts can sign in. Create, find, edit, archive, and restore a supplier through the API, checking that its ID stays the same. Then place one verification account in a second tenant and confirm that it can neither find nor edit the first tenant's supplier.

@@ -1,8 +1,10 @@
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.Data;
 
 namespace Workbench.Api;
 
@@ -40,9 +42,13 @@ internal static class WorkbenchAuthentication
 
     public static void MapWorkbenchAuthentication(this WebApplication app)
     {
-        app.MapGroup(AuthPrefix).WithTags("Authentication").MapIdentityApi<WorkbenchAccount>().Add(endpoint =>
+        var auth = app.MapGroup(AuthPrefix).WithTags("Authentication");
+        auth.MapPost("/login", LoginAsync).WithName("Login")
+            .Produces<AccessTokenResponse>().ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        auth.MapIdentityApi<WorkbenchAccount>().Add(endpoint =>
         {
-            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: AuthPrefix + "/login" or AuthPrefix + "/refresh" })
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: AuthPrefix + "/refresh" })
             {
                 return;
             }
@@ -52,6 +58,29 @@ internal static class WorkbenchAuthentication
     }
 
     public static Guid TenantId(HttpContext http) => http.Features.Get<WorkbenchAccount>()!.TenantId;
+
+    private static async Task<Results<EmptyHttpResult, ProblemHttpResult>> LoginAsync(
+        LoginRequest request, SignInManager<WorkbenchAccount> signIn)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
+        {
+            return TypedResults.Problem(title: "Enter a username and password.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        signIn.AuthenticationScheme = IdentityConstants.BearerScheme;
+        var result = await signIn.PasswordSignInAsync(request.Email, request.Password, isPersistent: false, lockoutOnFailure: true);
+        if (result.RequiresTwoFactor && request.TwoFactorCode is { Length: > 0 } code)
+        {
+            result = await signIn.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
+        }
+        else if (result.RequiresTwoFactor && request.TwoFactorRecoveryCode is { Length: > 0 } recoveryCode)
+        {
+            result = await signIn.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+        }
+        return result.Succeeded
+            ? TypedResults.Empty
+            : TypedResults.Problem(detail: result.ToString(), statusCode: StatusCodes.Status401Unauthorized);
+    }
 
     private static async Task<bool> ResolveTenantAsync(AuthorizationHandlerContext context)
     {

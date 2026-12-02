@@ -4,9 +4,18 @@ using Microsoft.Data.SqlClient;
 namespace Workbench.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record CreateSupplierInput(
+    string Name, string? ContactName = null, string? Email = null, string? Phone = null,
+    string? Address = null, string? Notes = null, string? Website = null, SocialLink?[]? SocialLinks = null)
+{
+    public SupplierInput ToSupplierInput() =>
+        new(Name, ContactName, Email, Phone, Address, Notes, Website, SocialLinks);
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record SupplierInput(
-    string? Name, string? ContactName, string? Email, string? Phone,
-    string? Address, string? Notes, string? Website, SocialLink?[]? SocialLinks)
+    string? Name = null, string? ContactName = null, string? Email = null, string? Phone = null,
+    string? Address = null, string? Notes = null, string? Website = null, SocialLink?[]? SocialLinks = null)
 {
     public Dictionary<string, string[]> Validate(bool creating)
     {
@@ -103,8 +112,9 @@ internal static class SupplierEndpoints
     private static async Task<IResult> GetAsync(Guid id, HttpContext http, SupplierStore store, CancellationToken ct) =>
         Found(await store.FindAsync(WorkbenchAuthentication.TenantId(http), id, ct));
 
-    private static async Task<IResult> CreateAsync(SupplierInput input, HttpContext http, SupplierStore store, CancellationToken ct)
+    private static async Task<IResult> CreateAsync(CreateSupplierInput request, HttpContext http, SupplierStore store, CancellationToken ct)
     {
+        var input = request.ToSupplierInput();
         var errors = input.Validate(creating: true);
         if (errors.Count != 0)
         {
