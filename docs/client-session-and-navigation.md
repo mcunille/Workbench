@@ -11,6 +11,11 @@ Keep collection, archive, gem traversal and export state in memory owned by the 
 application. Sign-out or access loss discards that owner. Browser storage and durable file
 caches would outlive that boundary.
 
+Collection and archive maintain separate traversals. A query change restarts its traversal.
+An edit, archive, or restore can change search membership and page boundaries, so invalidate the
+affected traversal even after an uncertain response. Keep the query and view preference. Restore
+position on ordinary read-only returns. Keep query text out of history state and deliberate logs.
+
 Clear protected UI immediately on access loss. Refresh only the claims after a successful role
 change so the editor can preserve its saved feedback. A refresh cannot supersede an active
 sign-in or sign-out. For service administration, antiforgery belongs to the admin identity,

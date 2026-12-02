@@ -114,12 +114,10 @@ not a separate participant study, detailed observation log or fresh automated te
 | Area | Historical reasoning and acceptance constraints |
 | --- | --- |
 | Save and browse | [Collection identity](ARCHITECTURE.md#collection-identity) |
-| Photographs | [H2](specs/2026-09-07-h2-item-photographs.md) |
-| Search | [H3](specs/2026-09-07-h3-collection-search.md) |
-| Edit | [H4](specs/2026-09-07-h4-item-editing.md) |
-| Archive | [H5](specs/2026-09-07-h5-item-archiving.md) |
-| Restore | [H6](specs/2026-09-07-h6-archive-recovery.md) |
-| CSV and photographs package | [H7](specs/2026-09-08-h7-collection-export.md), [package constraints](operations/blob-and-service-providers.md#collection-package-preparation) |
+| Photographs | [Ingestion and recovery](operations/blob-and-service-providers.md#item-photograph-ingestion) |
+| Search | [Search contract](architecture-collection-purchasing.md#collection-search), [private navigation](client-session-and-navigation.md) |
+| Edit, archive and restore | [Checked commands](architecture-collection-purchasing.md#collection-identity), [client recovery](client-editing-and-transport.md#editing-and-recovery) |
+| CSV and photographs package | [Export contract](collection-export.md), [package constraints](operations/blob-and-service-providers.md#collection-package-preparation) |
 | Acquisition context | [H9](specs/2026-09-09-acquisition-context.md) |
 | Shared acquisition relationships | [Acquisition identity and checked commands](ARCHITECTURE.md#collection-identity) |
 | Acquisition documents | [Validation and source-byte policy](operations/blob-and-service-providers.md#acquisition-document-validation) |

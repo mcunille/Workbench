@@ -155,6 +155,10 @@ $111.60 on one P1v3. In the continuously running three-replica case, web-only AC
 before grants. Shared grant allocation and worker usage affect the final difference. These figures
 support measuring duty cycle before selecting a permanent plan; they do not establish a capacity SLA.
 
+The scheduled worker trades some delivery latency for less idle compute. Measure its combined
+load with health traffic before relying on SQL serverless auto-pause for savings. Periodic access
+may keep SQL awake, and resuming a paused database adds latency.
+
 ## Refresh and hosted acceptance
 
 Before a hosted rollout, select rates for the actual storage redundancy and backup design rather than

@@ -13,8 +13,11 @@ upload requires a CSRF header before antiforgery can parse multipart data. Buffe
 memory under the total limit, including for chunked requests. Header inspection rejects animation
 and covers JPEG multi-picture metadata through the start of scan data. The
 server reconstructs a WebP detail image and a thumbnail within 384 pixels; the combined encoded
-output is bounded to 10 MiB. It removes EXIF/GPS, input ICC, XMP, comments, and embedded previews
-after orientation/sRGB conversion. No original bytes or client filename are persisted.
+output is bounded to 10 MiB. It converts valid profiles to sRGB, treats untagged RGB and grayscale
+as sRGB, and rejects unprofiled CMYK or unusable profiles. It removes EXIF/GPS, input ICC, XMP,
+comments, and embedded previews after orientation and color conversion. Browser preparation
+keeps full-size camera decoding and compression on the device and lets the collector review the
+prepared result before uploading. No original bytes or client filename are persisted.
 
 Magick.NET Q8 is pinned in the release; bundled licenses ship in
 `third-party-notices/Magick.NET.txt`. Only JPEG/PNG/WebP coders/modules are enabled, and delegates,
