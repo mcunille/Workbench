@@ -8,7 +8,7 @@ namespace Workbench.Server.IntegrationTests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
 {
-    private const string TargetMigration = "20260928071548_AddSupplierOpenItems";
+    internal const string TargetMigration = "20260928071548_AddSupplierOpenItems";
 
     [Theory]
     [InlineData(false)]
@@ -29,35 +29,6 @@ public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
         Assert.Equal(0, await context.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierOpenItems WHERE BillId IS NULL"));
         Assert.Equal(posted.ToJsonString(), (await context.ExecuteAsync("PostSupplierBill", request, command)).ToJsonString());
         Assert.Equal(-110m, await context.Recognition.BalanceAsync("SupplierPayable"));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task InvalidHistoricalControlDoesNotPreventSupportedDerivation(bool wrongSourceRevision)
-    {
-        // GIVEN independent old invoice journals, one with unsupported control-purpose evidence.
-        await using var context = await PurchaseRecognitionTestContext.OpenAsync(sqlServer, "20260928034802_AddSupplierBills");
-        var valid = await context.CommandAsync("Invoice", cost: "306.60"); var validPosting = await context.PostAsync(valid.ToJsonString());
-        var invalid = await context.CommandAsync("Invoice", cost: "40"); var posted = await context.PostAsync(invalid.ToJsonString());
-        await PurchaseRecognitionCorrectionTests.AdminAsync(context, wrongSourceRevision
-            ? $"UPDATE Accounting.SourceEvents SET SourceRevision=NEWID() WHERE Id=(SELECT SourceEventId FROM Accounting.JournalEntries WHERE Id='{posted.JournalIds[0]}')"
-            : $"UPDATE Accounting.JournalLines SET AccountPurpose='General' WHERE JournalId='{posted.JournalIds[0]}' AND AccountPurpose='SupplierPayable'");
-        var before = await SnapshotAsync(context);
-        // WHEN upgraded THEN only proven control evidence creates capacity and no original evidence changes.
-        await DatabaseMigrator.MigrateToAsync(context.Journal.Application.AdminConnectionString, TargetMigration, default);
-        if (wrongSourceRevision)
-        {
-            await SupplierOpenItemRecoveryTests.DeriveAsync(new SupplierBillTestContext(context));
-        }
-        Assert.Equal(before, await SnapshotAsync(context));
-        Assert.Equal(306.60m, await PurchaseRecognitionCorrectionTests.ScalarAsync<decimal>(context, "SELECT SUM(Amount) FROM Purchasing.SupplierItemMovements"));
-        Assert.Equal(1, await PurchaseRecognitionCorrectionTests.ScalarAsync<int>(context, "SELECT COUNT(*) FROM Purchasing.SupplierOpenItems"));
-        Assert.Equal(validPosting.JournalIds[0], await PurchaseRecognitionCorrectionTests.ScalarAsync<Guid>(context,
-            "SELECT DISTINCT JournalId FROM Purchasing.SupplierControlAttributions"));
-        Assert.Equal(0, await PurchaseRecognitionCorrectionTests.ScalarAsync<int>(context, $"""
-            SELECT COUNT(*) FROM Purchasing.SupplierControlAttributions WHERE JournalId='{posted.JournalIds[0]}'
-            """));
     }
 
     [Fact]
@@ -115,4 +86,121 @@ public sealed class SupplierOpenItemMigrationTests(SqlServerFixture sqlServer)
           (SELECT * FROM Purchasing.RecognitionEventCorrections ORDER BY OriginalEventId FOR JSON PATH),
           (SELECT * FROM Purchasing.RecognitionGroupReceipts ORDER BY RequestId FOR JSON PATH))),2)
         """);
+}
+
+[Collection(SqlServerCollection.Name)]
+public sealed class SupplierInvalidHistoricalControlTests(SqlServerFixture sqlServer) : IAsyncLifetime
+{
+    private PurchaseRecognitionTestContext _context = null!;
+    private Guid _supportedJournal;
+    private Guid _unsupportedJournal;
+
+    public async Task InitializeAsync()
+    {
+        (_context, _supportedJournal, _unsupportedJournal) = await OpenLegacyHistoryAsync(sqlServer);
+    }
+
+    internal static async Task<(PurchaseRecognitionTestContext Context, Guid Supported, Guid Unsupported)> OpenLegacyHistoryAsync(SqlServerFixture server)
+    {
+        var context = await PurchaseRecognitionTestContext.OpenAsync(server, "20260928034802_AddSupplierBills");
+        try
+        {
+            var valid = await context.CommandAsync("Invoice", cost: "306.60");
+            var supported = (await context.PostAsync(valid.ToJsonString())).JournalIds[0];
+            var invalid = await context.CommandAsync("Invoice", cost: "40");
+            var unsupported = (await context.PostAsync(invalid.ToJsonString())).JournalIds[0];
+            return (context, supported, unsupported);
+        }
+        catch
+        {
+            await context.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_context is not null) await _context.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvalidHistoricalControlDoesNotPreventSupportedDerivation(bool wrongSourceRevision)
+    {
+        var bills = new SupplierBillTestContext(_context);
+        if (wrongSourceRevision) await ChangeSourceRevisionAsync(bills, _unsupportedJournal);
+        else await bills.AdminAsync($"UPDATE Accounting.JournalLines SET AccountPurpose='General' WHERE JournalId='{_unsupportedJournal}' AND AccountPurpose='SupplierPayable'");
+        var before = await SupplierOpenItemMigrationTests.SnapshotAsync(_context);
+
+        await DatabaseMigrator.MigrateToAsync(bills.Journal.Application.AdminConnectionString, SupplierOpenItemMigrationTests.TargetMigration, default);
+        await AssertHistoricalDerivationAsync(bills, before);
+        if (wrongSourceRevision)
+        {
+            await SupplierOpenItemRecoveryTests.DeriveAsync(bills);
+            await AssertHistoricalDerivationAsync(bills, before);
+        }
+    }
+
+    internal static Task ChangeSourceRevisionAsync(SupplierBillTestContext bills, Guid journal) => bills.AdminAsync($"""
+        UPDATE Accounting.SourceEvents SET SourceRevision=NEWID()
+        WHERE Id=(SELECT SourceEventId FROM Accounting.JournalEntries WHERE Id='{journal}')
+        """);
+
+    private async Task AssertHistoricalDerivationAsync(SupplierBillTestContext bills, string before)
+    {
+        Assert.Equal(before, await SupplierOpenItemMigrationTests.SnapshotAsync(_context));
+        Assert.Equal(1, await bills.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierOpenItems"));
+        Assert.Equal(1, await bills.ScalarAsync<int>("SELECT COUNT(*) FROM Purchasing.SupplierItemMovements"));
+        Assert.Equal(306.60m, await bills.ScalarAsync<decimal>($"""
+            SELECT COALESCE(SUM(movement.Amount),0)
+            FROM Purchasing.SupplierItemMovements movement
+            JOIN Purchasing.SupplierControlAttributions attribution
+              ON attribution.TenantId=movement.TenantId AND attribution.MovementId=movement.Id
+            WHERE attribution.JournalId='{_supportedJournal}'
+            """));
+        Assert.Equal(0, await bills.ScalarAsync<int>($"""
+            SELECT COUNT(*) FROM Purchasing.SupplierControlAttributions WHERE JournalId='{_unsupportedJournal}'
+            """));
+    }
+}
+
+[Collection(SqlServerCollection.Name)]
+public sealed class SupplierMigratedReconciliationTests(SqlServerFixture sqlServer) : IAsyncLifetime
+{
+    private SupplierBillTestContext _bills = null!;
+
+    public async Task InitializeAsync()
+    {
+        var (context, _, unsupported) = await SupplierInvalidHistoricalControlTests.OpenLegacyHistoryAsync(sqlServer);
+        var bills = new SupplierBillTestContext(context);
+        try
+        {
+            await SupplierInvalidHistoricalControlTests.ChangeSourceRevisionAsync(bills, unsupported);
+            var admin = bills.Journal.Application.AdminConnectionString;
+            await DatabaseMigrator.MigrateToAsync(admin, SupplierOpenItemMigrationTests.TargetMigration, default);
+            await DatabaseMigrator.MigrateAsync(admin, default);
+            _bills = bills;
+        }
+        catch
+        {
+            await bills.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_bills is not null) await _bills.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task MigratedLegacyJournalRemainsUnresolvedInCurrentReport()
+    {
+        var report = await SupplierOpenItemRecoveryTests.ReadAsync(_bills);
+        Assert.False(report.IsComplete);
+        Assert.True(report.UnresolvedTenantControlCount > 0);
+        Assert.Equal("306.60", report.Controls.WholeFilterTotals.Payable);
+        Assert.Contains(report.Controls.Items, control => control.MissingAttributionCount > 0);
+    }
 }

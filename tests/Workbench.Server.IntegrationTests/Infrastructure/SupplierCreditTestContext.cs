@@ -182,7 +182,11 @@ internal sealed partial class SupplierCreditTestContext(SupplierPaymentTestConte
         => await Bills.ExecuteAsync("RecordSupplierRefund", Guid.NewGuid(), await RefundCommandAsync(settlements, date));
 
     public Task<string> CashEvidenceAsync() => Bills.ScalarAsync<string>("""
-        SELECT COALESCE((SELECT source.*,JSON_QUERY((SELECT journal.* FROM Accounting.SourceEvents sourceEvent
+        SELECT COALESCE((SELECT source.*,JSON_QUERY((SELECT journal.*,
+          JSON_QUERY((SELECT sourceEvent.* FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)) sourceEvent,
+          JSON_QUERY((SELECT line.* FROM Accounting.JournalLines line
+            WHERE line.TenantId=journal.TenantId AND line.JournalId=journal.Id ORDER BY line.Ordinal FOR JSON PATH)) lines
+          FROM Accounting.SourceEvents sourceEvent
           JOIN Accounting.JournalEntries journal ON journal.TenantId=sourceEvent.TenantId AND journal.SourceEventId=sourceEvent.Id
           WHERE sourceEvent.TenantId=source.TenantId AND sourceEvent.SourceId=source.Id
             AND sourceEvent.SourceKind=source.Kind ORDER BY journal.Sequence FOR JSON PATH)) journals

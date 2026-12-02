@@ -2,9 +2,10 @@
 
 Hosted CI runs the source/release checks and applicable server jobs in parallel. Each server job
 builds from the event checkout and runs two of four whole-class cohorts, with at most two
-SQL workers per host. The named required gate joins the source/release receipt and both
-server artifacts. It checks checkout and source identity, the duration dataset, the exact
-inventory, and passing results for every cohort.
+SQL workers per host. In full-scope runs, the required gate joins the source/release receipt
+and both server artifacts. It checks checkout and source identity, the duration dataset, the
+exact inventory, and passing results for every cohort. Reduced runs require the source/release
+receipt and skip the server jobs and their artifacts.
 
 ## Verification scope
 
